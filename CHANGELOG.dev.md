@@ -85,7 +85,25 @@ not used as the GitHub release body.
   cleanup on screen off and force-stop.
 - Local build (2026-12-23): helper jar built (`version=0.1.0 code=1`), module
   zip contents `module.prop`, `service.sh` (0755), `helper/why1time-helper.jar`
-  (0644); app unit tests and debug APK build; workflow YAML syntax checked.
+  (0644); `./gradlew :app:testDebugUnitTest :app:assembleDebug` passed (6/6
+  tests, `app-debug.apk` 21,732,728 bytes); all `.sh` scripts pass `bash -n`;
+  installer zip listing verified (`Why1Time.apk`,
+  `Why1Time-module-v0.1.0.zip`, install/uninstall `.cmd`+`.sh`, scripts 0755);
+  `SHA256SUMS` matches downloaded assets. Fixed two Kotlin compile errors in
+  `HelperClient.sendWithFd` (`FileDescriptor[0]` Java array syntax replaced with
+  `emptyArray()`).
+- GitHub Actions (2026-12-23): `Nightly APK` run `51452217232` succeeded on push
+  to `main` and force-published `apk-nightly` (`Why1Time-nightly.apk`,
+  `Why1Time_v0.1.0-nightly.apk`, `Why1Time-module-nightly.zip`, `nightly.json`);
+  `Auto Release` dry run `51452261760` succeeded (all steps except publish);
+  `Auto Release` publish run `51452939279` succeeded and created pre-release
+  `v0.1.0` with `Why1Time-debug.apk`, `Why1Time_v0.1.0-debug.apk`,
+  `Why1Time-module-v0.1.0.zip`, `Why1Time-installer-v0.1.0.zip`, `changelog.md`,
+  `SHA256SUMS` — debug fallback because no signing secrets are configured yet.
+  Push trigger with a `v`-prefixed commit on `main` verified on a follow-up
+  commit. README release links point to `/releases` (not `/releases/latest`)
+  because the channel in `version.txt` is `nightly` and the release is a
+  pre-release.
 
 ### Open / not verified on hardware
 
@@ -96,5 +114,6 @@ not used as the GitHub release body.
   (no SIM on emulator).
 - Real-device installation via `install-why1time.cmd|.sh` (needs a rooted phone
   and the root manager confirmation prompt).
-- GitHub Actions first runs of both workflows (dry-run release + nightly
-  publish) are part of this turn's verification.
+- Signed release APK path (requires the repository signing secrets
+  `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`; the current
+  release used the debug fallback).

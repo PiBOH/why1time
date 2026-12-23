@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/PiBOH/why1time/releases/latest">
+  <a href="https://github.com/PiBOH/why1time/releases">
     <img src="https://img.shields.io/github/v/release/PiBOH/why1time?include_prereleases&label=download&style=for-the-badge&color=4CAF50" alt="Download the latest release">
   </a>
-  <a href="https://github.com/PiBOH/why1time/releases/latest/download/Why1Time.apk">
+  <a href="https://github.com/PiBOH/why1time/releases">
     <img src="https://img.shields.io/github/downloads/PiBOH/why1time/total?style=for-the-badge&color=blue" alt="Total downloads">
   </a>
   <a href="LICENSE">
@@ -98,7 +98,7 @@ The app has a glass interface in **Kotlin** and **Jetpack Compose**. It runs on 
 
 ### One-click install
 
-1. Open the [**latest release**](https://github.com/PiBOH/why1time/releases/latest) and download `Why1Time-installer-v*.zip` (it contains the APK, the root module and the scripts).
+1. Open the [**Releases page**](https://github.com/PiBOH/why1time/releases) and download the newest `Why1Time-installer-v*.zip` (it contains the APK, the root module and the scripts). Pre-release builds without a signing key ship a debug-signed APK; the installer handles it automatically.
 2. Extract the zip on your PC.
 3. On the phone, enable **Developer options → USB debugging** and connect it to the PC. Authorize the PC when asked.
 4. Run the installer for your system:
@@ -110,7 +110,7 @@ The app has a glass interface in **Kotlin** and **Jetpack Compose**. It runs on 
 
 ### Manual install
 
-1. Install `Why1Time.apk` (or `Why1Time-debug.apk` from a pre-release build).
+1. Install `Why1Time.apk`. If the release has no signed APK yet, install `Why1Time-debug.apk` instead.
 2. Install `Why1Time-module-v*.zip` in the KernelSU or APatch app.
 3. Enable **Why1Time overlay** in Android accessibility settings and reboot.
 

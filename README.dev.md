@@ -274,11 +274,25 @@ reboot to stop the running helper.
 ## 7. Known limits and open hardware checks
 
 Verified locally (2026-12-23): helper compiles with `javac`+`d8`, module zip
-builds from `version.txt`, app unit tests pass and debug APK builds, workflows
-run on GitHub. The capture engine itself was proven in the M0 spike on an AOSP
-Android 14 x86_64 emulator (secure screenshot/video, audio sources, Recents
-long-press, overlay, abstract socket + FD, cleanup) — see
-[`docs/superpowers/specs/2026-12-21-why1time-design.md`](docs/superpowers/specs/2026-12-21-why1time-design.md) §12.1.
+builds from `version.txt`, all 6 unit tests pass, debug APK builds
+(21,732,728 bytes), shell scripts pass `bash -n`, the installer zip contains
+`Why1Time.apk`, `Why1Time-module-v*.zip` and the four installer scripts, and
+`SHA256SUMS` matches the released files. The capture engine itself was proven
+in the M0 spike on an AOSP Android 14 x86_64 emulator (secure screenshot/video,
+audio sources, Recents long-press, overlay, abstract socket + FD, cleanup) —
+see
+[`docs/superpowers/specs/2026-12-21-why1time-design.md`](docs/superpowers/specs/2026-12-21-why1time-design.md)
+§12.1.
+
+Verified on GitHub Actions (2026-12-23): `Nightly APK` run `51452217232`
+succeeded and published the `apk-nightly` branch (`Why1Time-nightly.apk`,
+`Why1Time_v0.1.0-nightly.apk`, `Why1Time-module-nightly.zip`, `nightly.json`);
+`Auto Release` dry run `51452261760` succeeded; `Auto Release` publish run
+`51452939279` succeeded and created the pre-release `v0.1.0` with
+`Why1Time-debug.apk`, `Why1Time_v0.1.0-debug.apk`,
+`Why1Time-module-v0.1.0.zip`, `Why1Time-installer-v0.1.0.zip`, `changelog.md`
+and `SHA256SUMS` (debug fallback because signing secrets are not set yet). The
+`v`-prefixed push trigger to `main` was verified with a follow-up commit.
 
 Still open on a rooted physical device (KernelSU/APatch):
 
