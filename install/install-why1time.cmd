@@ -71,6 +71,18 @@ if errorlevel 1 (
 )
 echo   OK  Device  : connected
 echo.
+
+echo   Checking root on the phone...
+call adb shell "command -v su >/dev/null 2>&1"
+if errorlevel 1 (
+  echo   [ERROR] No root ^(su^) found on the phone.
+  echo           Why1Time needs KernelSU or APatch on an unlocked,
+  echo           rooted phone. Stock firmware with a locked bootloader
+  echo           cannot run the helper.
+  goto :fail
+)
+echo   OK  Root    : su found
+echo.
 echo ------------------------------------------------------------
 echo  Installing...
 echo ------------------------------------------------------------

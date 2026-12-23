@@ -42,9 +42,11 @@ not used as the GitHub release body.
   module, `su -c` unpack to `/data/adb/modules/why1time`, enable accessibility
   service, grant overlay appop, reboot) and `uninstall-why1time.cmd|.sh`. Both
   print a banner, file/adb/device checks, numbered steps and a success/failure
-  box. The `.cmd` scripts always end with `pause` (also on every error path)
-  so the console window stays open when double-clicked; `.gitattributes`
-  enforces CRLF for `.cmd` and LF for `.sh`.
+  box. The installer checks `command -v su` before touching the phone and
+  stops with a clear message on stock/locked devices with no root. The `.cmd`
+  scripts always end with `pause` (also on every error path) so the console
+  window stays open when double-clicked; `.gitattributes` enforces CRLF for
+  `.cmd` and LF for `.sh`.
 - **Build tools (`tools/`)**: `build_helper.sh` (javac `--release 11` + `d8`
   `--min-api 31`, stubs via separate `--classpath` jar),
   `build_module.sh`, `zip_dir.py` (keeps `service.sh` 0755 in the zip),

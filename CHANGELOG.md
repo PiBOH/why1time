@@ -21,7 +21,7 @@ engineering notes live in [CHANGELOG.dev.md](CHANGELOG.dev.md).
 ### 🔧 Changed
 
 - Built for Android 14 (target and compile SDK 34), minimum Android 12 (API 31).
-- Installer and uninstaller scripts now print a clear banner, check files, adb and device, and show numbered steps with a success or failure summary. On Windows the window stays open with a "Press any key" prompt at the end and on errors.
+- Installer and uninstaller scripts now print a clear banner, check files, adb, device and root, and show numbered steps with a success or failure summary. The installer stops early with a clear message when the phone has no root (`su`). On Windows the window stays open with a "Press any key" prompt at the end and on errors.
 
 ### ⚠️ Known limits
 

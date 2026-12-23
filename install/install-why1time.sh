@@ -65,6 +65,10 @@ if ! "$ADB" get-state >/dev/null 2>&1; then
 fi
 ok "Device  : connected"
 
+printf '\n  Checking root on the phone...\n'
+"$ADB" shell "command -v su >/dev/null 2>&1" || die "No root (su) found on the phone. Why1Time needs KernelSU or APatch on an unlocked, rooted phone. Stock firmware with a locked bootloader cannot run the helper."
+ok "Root    : su found"
+
 line
 printf '  Installing...\n'
 line
