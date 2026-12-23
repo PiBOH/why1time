@@ -205,6 +205,11 @@ contains both):
 5. `appops set com.piboh.why1time SYSTEM_ALERT_WINDOW allow`
 6. `adb reboot` and wait for the device
 
+Both scripts print a banner, check the files, `adb` and the device, show
+numbered steps and end with a clear success or failure box. The `.cmd` scripts
+pause at the end and on every error path, so a double-clicked window stays
+open on Windows; `.gitattributes` enforces CRLF for `.cmd` and LF for `.sh`.
+
 Uninstallers remove `/data/adb/modules/why1time`, reset the accessibility
 service (`settings delete secure enabled_accessibility_services`), uninstall
 the app and reboot. Removing the module in the root manager also requires a
