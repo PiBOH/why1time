@@ -1,0 +1,9 @@
+0.1.0
+1
+nightly
+# version.txt — single source of truth for the whole project:
+# app versionName/versionCode, helper BuildInfo, module.prop and workflows.
+# Lines starting with "#" are ignored. Do not renumber the three value lines.
+# line 1 = version name
+# line 2 = version code (monotonic integer, used by Android)
+# line 3 = release channel (stable / beta / nightly)

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Why1Time</string>
+    <string name="tagline">Capture what Android hides.</string>
+    <string name="accessibility_service_label">Why1Time overlay</string>
+    <string name="accessibility_service_description">Shows the Why1Time capture panel over other apps.</string>
+
+    <string name="status_helper_connected">Helper connected · v%1$s</string>
+    <string name="status_helper_connecting">Waiting for the helper…</string>
+    <string name="status_helper_mismatch">Module out of date (helper v%1$s, protocol %2$d)</string>
+    <string name="status_accessibility_on">Accessibility service on</string>
+    <string name="status_accessibility_off">Accessibility service off</string>
+
+    <string name="action_accessibility_settings">Accessibility</string>
+    <string name="action_show_overlay">Show overlay</string>
+    <string name="action_screenshot">Screenshot</string>
+    <string name="action_video">Video</string>
+    <string name="action_audio">Audio</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_stop_all">Stop all</string>
+    <string name="action_close">Close</string>
+
+    <string name="section_capture">Quick capture</string>
+    <string name="section_settings">Settings</string>
+    <string name="section_recent">Recent captures</string>
+    <string name="section_info">Info</string>
+
+    <string name="setting_audio_source">Audio source</string>
+    <string name="source_system">System (media)</string>
+    <string name="source_call">Calls and VoIP</string>
+    <string name="source_mic">Microphone</string>
+    <string name="setting_video_quality">Video quality</string>
+    <string name="quality_native">Native</string>
+    <string name="quality_75">75%</string>
+    <string name="quality_50">50%</string>
+    <string name="setting_bubble">Floating bubble</string>
+    <string name="setting_bubble_desc">Draggable button for gesture navigation</string>
+
+    <string name="recent_empty">No saved captures yet</string>
+    <string name="recent_kind_image">Photo</string>
+    <string name="recent_kind_video">Video</string>
+    <string name="recent_kind_audio">Audio</string>
+
+    <string name="info_license">Unlicense · no tracking</string>
+    <string name="info_version">Why1Time %1$s</string>
+    <string name="info_helper">Helper: %1$s</string>
+    <string name="helper_none">not connected</string>
+
+    <string name="overlay_title">Why1Time</string>
+    <string name="overlay_ready">Ready</string>
+    <string name="overlay_wait_helper">Helper not connected</string>
+    <string name="overlay_screenshot_progress">Taking screenshot…</string>
+    <string name="overlay_screenshot_done">Screenshot saved (%1$d bytes)</string>
+    <string name="overlay_video_starting">Starting video…</string>
+    <string name="overlay_video_recording">Recording video…</string>
+    <string name="overlay_video_done">Video saved (%1$s s)</string>
+    <string name="overlay_audio_starting">Starting audio…</string>
+    <string name="overlay_audio_recording">Recording audio…</string>
+    <string name="overlay_audio_done">Audio saved (%1$s s)</string>
+    <string name="overlay_stopping">Stopping capture…</string>
+    <string name="overlay_error">Error: %1$s</string>
+    <string name="capture_failed">Capture failed</string>
+</resources>

@@ -1,0 +1,6 @@
+id=why1time
+name=Why1Time
+version=@VERSION_NAME@
+versionCode=@VERSION_CODE@
+author=PiBOH
+description=Protected screen and audio capture helper (UID 1000). Starts the Why1Time helper at boot.

@@ -1,0 +1,266 @@
+name: Nightly APK
+
+# Nightly build of the Android app + helper module: built from main on every
+# non-docs change, every 3 hours and on demand, published as one force-replaced
+# commit on the `apk-nightly` branch with the APK, the module zip and
+# `nightly.json` (version, versionCode, channel, commit, build time, size and
+# SHA-256 of each asset). No tag and no GitHub release is made here.
+on:
+  schedule:
+    - cron: '0 */3 * * *'
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+      - 'licenses/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-nightly
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    name: Nightly APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Prepare Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          test -d "$SDK_ROOT" || { echo "no Android SDK at $SDK_ROOT" >&2; exit 1; }
+          if [ ! -w "$SDK_ROOT" ]; then
+            sudo chown -R "$(id -u):$(id -g)" "$SDK_ROOT"
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          CMDLINE_BIN="$(ls -d "$SDK_ROOT"/cmdline-tools/*/bin 2>/dev/null | sort -V | tail -1)"
+          test -n "$CMDLINE_BIN" || { echo "no cmdline-tools under $SDK_ROOT" >&2; exit 1; }
+          # `yes` dies with SIGPIPE once sdkmanager has read every prompt.
+          set +o pipefail
+          yes | "$CMDLINE_BIN/sdkmanager" --licenses > /dev/null
+          set -o pipefail
+          "$CMDLINE_BIN/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+
+      - name: Read version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          read_value() {
+            sed 's/#.*//' version.txt \
+              | tr -d '\r' \
+              | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' \
+              | grep -v '^$' \
+              | sed -n "${1}p"
+          }
+          NAME="$(read_value 1)"
+          NAME="${NAME#v}"
+          CODE="$(read_value 2)"
+          CHANNEL="$(read_value 3 | tr '[:upper:]' '[:lower:]')"
+          CHANNEL="${CHANNEL:-nightly}"
+          if [[ ! "$NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::version.txt version is invalid: '$NAME'"
+            exit 1
+          fi
+          if [[ ! "$CODE" =~ ^[0-9]+$ ]]; then
+            echo "::error::version.txt versionCode is invalid: '$CODE'"
+            exit 1
+          fi
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest --no-daemon
+
+      - name: Build helper and module
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/build_module.sh
+
+      - name: Build nightly APK
+        id: build
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          NAME: ${{ steps.version.outputs.name }}
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          mkdir -p nightly-stage
+          ensure_debug_keystore() {
+            mkdir -p "$HOME/.android"
+            if [[ ! -f "$HOME/.android/debug.keystore" ]]; then
+              keytool -genkeypair -noprompt \
+                -keystore "$HOME/.android/debug.keystore" \
+                -storetype JKS -alias androiddebugkey \
+                -storepass android -keypass android \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          }
+          VARIANT="debug"
+          if [[ -n "${KEYSTORE_BASE64:-}" && -n "${STORE_PASSWORD:-}" && -n "${KEY_PASSWORD:-}" ]]; then
+            ALIAS="${KEY_ALIAS:-upload}"
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/nightly.keystore"
+            test -s "$RUNNER_TEMP/nightly.keystore"
+            export KEYSTORE_PATH="$RUNNER_TEMP/nightly.keystore"
+            export KEY_ALIAS="$ALIAS"
+            if keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias "$ALIAS" > /dev/null 2>&1; then
+              echo "Signing keystore found: building a signed nightly APK."
+              ./gradlew :app:assembleRelease --no-daemon --stacktrace
+              APK="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
+              VARIANT="signed release"
+            else
+              echo "::warning::Signing keystore invalid: falling back to a debug nightly APK."
+            fi
+          fi
+          if [[ -z "${APK:-}" ]]; then
+            ensure_debug_keystore
+            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            APK="$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+          fi
+          test -n "${APK:-}" && test -f "$APK"
+          cp "$APK" nightly-stage/Why1Time-nightly.apk
+          cp "$APK" "nightly-stage/Why1Time_v$NAME-nightly.apk"
+          MODULE_ZIP="$(ls dist/Why1Time-module-v*.zip | head -n1)"
+          cp "$MODULE_ZIP" nightly-stage/Why1Time-module-nightly.zip
+          echo "variant=$VARIANT" >> "$GITHUB_OUTPUT"
+          ls -lh nightly-stage
+
+      - name: Verify APK
+        shell: bash
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+          CODE: ${{ steps.version.outputs.code }}
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          AAPT2="${BUILD_TOOLS}aapt2"
+          APKSIGNER="${BUILD_TOOLS}apksigner"
+          for apk in nightly-stage/*.apk; do
+            badge="$("$AAPT2" dump badging "$apk" 2>/dev/null | head -1)"
+            echo "$apk: $badge"
+            grep -q "name='com.piboh.why1time'" <<< "$badge" || { echo "$apk: wrong package" >&2; exit 1; }
+            grep -q "versionName='$NAME'" <<< "$badge" || { echo "$apk: versionName is not $NAME" >&2; exit 1; }
+            grep -q "versionCode='$CODE'" <<< "$badge" || { echo "$apk: versionCode is not $CODE" >&2; exit 1; }
+            "$APKSIGNER" verify --print-certs "$apk" | head -3
+          done
+
+      - name: Upload nightly artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-apk
+          path: nightly-stage/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish the apk-nightly branch
+    needs: apk
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          read_value() {
+            sed 's/#.*//' version.txt \
+              | tr -d '\r' \
+              | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' \
+              | grep -v '^$' \
+              | sed -n "${1}p"
+          }
+          NAME="$(read_value 1)"
+          NAME="${NAME#v}"
+          CODE="$(read_value 2)"
+          CHANNEL="$(read_value 3 | tr '[:upper:]' '[:lower:]')"
+          CHANNEL="${CHANNEL:-nightly}"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+          echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Download nightly artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: nightly-apk
+          path: nightly
+
+      - name: Write the nightly record
+        shell: bash
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+          CODE: ${{ steps.version.outputs.code }}
+          CHANNEL: ${{ steps.version.outputs.channel }}
+          BUILT_AT: ${{ steps.version.outputs.built_at }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          root = pathlib.Path("nightly")
+          assets = []
+          for asset in sorted(root.iterdir()):
+              if not asset.is_file() or asset.name == "nightly.json":
+                  continue
+              assets.append({
+                  "name": asset.name,
+                  "size": asset.stat().st_size,
+                  "sha256": hashlib.sha256(asset.read_bytes()).hexdigest(),
+              })
+          if not assets:
+              raise SystemExit("no nightly assets downloaded")
+          record = {
+              "version": os.environ["NAME"],
+              "versionCode": int(os.environ["CODE"]),
+              "channel": os.environ["CHANNEL"],
+              "commit": os.environ["GITHUB_SHA"],
+              "builtAt": os.environ["BUILT_AT"],
+              "assets": assets,
+          }
+          (root / "nightly.json").write_text(json.dumps(record, indent=2) + "\n")
+          print(json.dumps(record, indent=2))
+          PY
+
+      - name: Replace the apk-nightly branch
+        shell: bash
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+        run: |
+          set -euo pipefail
+          cd nightly
+          git init -q -b apk-nightly
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "nightly: $NAME (${{ github.sha }})"
+          git push --force \
+            "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:apk-nightly
