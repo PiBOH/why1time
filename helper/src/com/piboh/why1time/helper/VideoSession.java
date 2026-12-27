@@ -104,7 +104,7 @@ final class VideoSession implements Runnable {
             surface = codec.createInputSurface();
             codec.start();
             muxer = new MediaMuxer(fd, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
-            if (source >= 0) {
+            if (source != AudioInput.SOURCE_NONE) {
                 try {
                     audio = new AacEncoder(source, 48000);
                     audioEnabled = true;

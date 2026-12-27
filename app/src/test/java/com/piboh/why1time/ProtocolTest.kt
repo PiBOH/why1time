@@ -28,6 +28,8 @@ class ProtocolTest {
 
     @Test
     fun buildsCommandsWithStableTokensAndScale() {
+        assertEquals("START_VIDEO auto 1.00", Protocol.startVideoCommand(Protocol.AudioSource.AUTO, 1f))
+        assertEquals("START_AUDIO auto", Protocol.startAudioCommand(Protocol.AudioSource.AUTO))
         assertEquals("START_VIDEO system 1.00", Protocol.startVideoCommand(Protocol.AudioSource.SYSTEM, 1f))
         assertEquals("START_VIDEO call 0.50", Protocol.startVideoCommand(Protocol.AudioSource.CALL, 0.5f))
         assertEquals("START_VIDEO mic 0.25", Protocol.startVideoCommand(Protocol.AudioSource.MIC, 0.01f))
@@ -35,9 +37,10 @@ class ProtocolTest {
     }
 
     @Test
-    fun mapsUnknownSourceToSystem() {
-        assertEquals(Protocol.AudioSource.SYSTEM, Protocol.AudioSource.fromToken("other"))
-        assertEquals(Protocol.AudioSource.SYSTEM, Protocol.AudioSource.fromToken(null))
+    fun mapsUnknownSourceToAuto() {
+        assertEquals(Protocol.AudioSource.AUTO, Protocol.AudioSource.fromToken("other"))
+        assertEquals(Protocol.AudioSource.AUTO, Protocol.AudioSource.fromToken(null))
+        assertEquals(Protocol.AudioSource.AUTO, Protocol.AudioSource.fromToken("auto"))
         assertEquals(Protocol.AudioSource.MIC, Protocol.AudioSource.fromToken("mic"))
     }
 

@@ -40,7 +40,7 @@ The app has a glass interface in **Kotlin** and **Jetpack Compose**. It runs on 
 
 > **Root required.** Why1Time needs an unlocked bootloader and KernelSU or APatch. Your daily phone with a locked bootloader cannot run the helper.
 >
-> **Early build (0.1.0).** The capture engine was verified on an Android 14 emulator. Real-device checks for the KernelSU/APatch module, WhatsApp and phone calls are still open.
+> **Early build.** The capture engine was verified on an Android 14 emulator. Real-device checks for the KernelSU/APatch module, WhatsApp and phone calls are still open.
 
 ---
 
@@ -59,7 +59,8 @@ The app has a glass interface in **Kotlin** and **Jetpack Compose**. It runs on 
 <td width="50%">
 
 ### 🎧 Audio where it matters
-- System media playback, calls and VoIP, and the microphone.
+- **Automatic** source: picks system media, calls/VoIP or the microphone by itself.
+- Works with the media volume at **0**: system and call audio are captured through a loopback mix, without touching the volume.
 - Audio-only files are M4A (AAC); video includes an audio track when the source is available.
 - Saves to `Pictures/Why1Time`, `Movies/Why1Time` and `Music/Why1Time`.
 
@@ -98,19 +99,19 @@ The app has a glass interface in **Kotlin** and **Jetpack Compose**. It runs on 
 
 ### One-click install
 
-1. Open the [**Releases page**](https://github.com/PiBOH/why1time/releases) and download the newest `Why1Time-installer-v*.zip` (it contains the APK, the root module and the scripts). Pre-release builds without a signing key ship a debug-signed APK; the installer handles it automatically.
+1. Open the [**Releases page**](https://github.com/PiBOH/why1time/releases) and download the newest `Why1Time-installer-v*.zip` (it contains the APK, the root module and the scripts). The APK is signed: `Why1Time.apk` is the signed release build; a release without a signing key ships a debug-signed APK instead, and the installer handles a different signature on an older install automatically.
 2. Extract the zip on your PC.
 3. On the phone, enable **Developer options → USB debugging** and connect it to the PC. Authorize the PC when asked.
 4. Run the installer for your system:
    - Windows: double-click `install-why1time.cmd`
    - Linux / macOS: `./install-why1time.sh`
 5. Approve the root request in KernelSU or APatch when the phone asks.
-6. The script enables the accessibility service, grants the overlay permission and reboots the phone.
+6. The script installs the app, grants the permissions it needs (accessibility service, background activity, restricted settings), installs the root module and reboots the phone. If something fails, it prints `[ERROR]` with the cause and `[SOLUTION]` with the steps to fix it, and the Windows window stays open.
 7. After reboot, unlock the phone and open **Why1Time**. Make sure **Accessibility → Why1Time overlay** is on (it should already be enabled by the installer).
 
 ### Manual install
 
-1. Install `Why1Time.apk`. If the release has no signed APK yet, install `Why1Time-debug.apk` instead.
+1. Install `Why1Time.apk` (signed release; `Why1Time-debug.apk` is in the same release if you need the debug build).
 2. Install `Why1Time-module-v*.zip` in the KernelSU or APatch app.
 3. Enable **Why1Time overlay** in Android accessibility settings and reboot.
 
@@ -123,9 +124,12 @@ The `Why1Time-module-*.zip` file is required: the app alone cannot capture prote
 1. **Long-press the Recents (square) button** for about 0.4 seconds. The Why1Time glass panel opens. A short tap still opens Recents normally.
 2. Pick **Screenshot**, **Video** or **Audio**. The panel shows the capture state. Use **Stop all** or tap Video/Audio again to stop and save.
 3. Pick the **audio source** in the app settings before capturing:
+   - **Automatic** (default) — detects system playback, calls/VoIP and the microphone, and follows the phone between them
    - **System (media)** — videos and view-once voice messages
    - **Calls and VoIP** — phone calls and WhatsApp/VoIP calls
    - **Microphone** — the device microphone
+
+   System and call audio are captured even when the media volume is 0, and capture never changes the volume.
 4. With gesture navigation, enable **Floating bubble** in the app, or add the **Why1Time** Quick Settings tile. The bubble opens the same panel.
 5. Files are saved in `Pictures/Why1Time` (screenshots), `Movies/Why1Time` (videos) and `Music/Why1Time` (audio), and appear in the app under **Recent captures**.
 
@@ -135,7 +139,7 @@ The `Why1Time-module-*.zip` file is required: the app alone cannot capture prote
 
 - **DRM-protected content** (Netflix, streaming apps with protected output) is out of scope and stays black.
 - **Speaker during capture**: keeping the speaker audible while recording calls/VoIP has not been verified on real hardware yet.
-- **Real-device checks pending**: KernelSU/APatch module boot, WhatsApp view-once media, phone calls and VoIP audio were reproduced on the Android 14 emulator with a local test app, not on a physical rooted phone yet.
+- **Real-device checks pending**: KernelSU/APatch module boot, WhatsApp view-once media, phone calls and VoIP audio were reproduced on the Android 14 emulator with a local test app, not on a physical rooted phone yet. The installer was checked on a stock phone: it installs the app and its permissions, then stops with a clear error and solution because that phone has no root.
 - **Static screens** produce a single video frame until something on the screen changes; this is how Android mirrors displays.
 - The helper watches the bottom-right navigation zone for the Recents button. On gesture navigation use the bubble or the Quick Settings tile.
 

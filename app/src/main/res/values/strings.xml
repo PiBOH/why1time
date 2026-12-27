@@ -26,6 +26,7 @@
     <string name="section_info">Info</string>
 
     <string name="setting_audio_source">Sorgente audio</string>
+    <string name="source_auto">Automatica (sistema, chiamate, microfono)</string>
     <string name="source_system">Sistema (media)</string>
     <string name="source_call">Chiamate e VoIP</string>
     <string name="source_mic">Microfono</string>

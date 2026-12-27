@@ -239,6 +239,13 @@ private fun HomeScreen() {
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SourceOption(
+                        label = stringResource(R.string.source_auto),
+                        selected = audioSource == Protocol.AudioSource.AUTO,
+                    ) {
+                        audioSource = Protocol.AudioSource.AUTO
+                        prefs.audioSource = audioSource
+                    }
+                    SourceOption(
                         label = stringResource(R.string.source_system),
                         selected = audioSource == Protocol.AudioSource.SYSTEM,
                     ) {

@@ -1,5 +1,5 @@
-0.1.0
-1
+0.1.1
+2
 nightly
 # version.txt — single source of truth for the whole project:
 # app versionName/versionCode, helper BuildInfo, module.prop and workflows.

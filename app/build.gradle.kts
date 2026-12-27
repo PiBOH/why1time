@@ -26,7 +26,18 @@ android {
     }
 
     val keystorePath = System.getenv("KEYSTORE_PATH")
+    val debugKeystorePath = System.getenv("DEBUG_KEYSTORE_PATH")
     signingConfigs {
+        if (!debugKeystorePath.isNullOrBlank()) {
+            // Stable debug key (CI secret DEBUG_KEYSTORE_BASE64) so debug APKs
+            // install over each other instead of clashing on signatures.
+            getByName("debug") {
+                storeFile = file(debugKeystorePath)
+                storePassword = System.getenv("DEBUG_STORE_PASSWORD") ?: "android"
+                keyAlias = System.getenv("DEBUG_KEY_ALIAS") ?: "androiddebugkey"
+                keyPassword = System.getenv("DEBUG_KEY_PASSWORD") ?: "android"
+            }
+        }
         if (!keystorePath.isNullOrBlank()) {
             create("release") {
                 storeFile = file(keystorePath)

@@ -1,7 +1,5 @@
 package com.piboh.why1time.helper;
 
-import android.media.AudioFormat;
-import android.media.AudioRecord;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
@@ -9,7 +7,7 @@ import android.os.SystemClock;
 
 import java.nio.ByteBuffer;
 
-/** AudioRecord + AAC-LC encoder. Non-blocking pump; the caller owns the MediaMuxer. */
+/** PCM input + AAC-LC encoder. Non-blocking pump; the caller owns the MediaMuxer. */
 final class AacEncoder {
     interface Sink {
         void onFormat(MediaFormat format);
@@ -19,7 +17,7 @@ final class AacEncoder {
 
     private final int sampleRate;
     private final int channels;
-    private final AudioRecord record;
+    private final AudioInput input;
     private final MediaCodec codec;
     private final byte[] pcm = new byte[8192];
     // Surface input timestamps are based on the monotonic clock; start audio
@@ -32,28 +30,8 @@ final class AacEncoder {
 
     AacEncoder(int source, int sampleRate) throws Exception {
         this.sampleRate = sampleRate;
-        int minStereo = AudioRecord.getMinBufferSize(
-                sampleRate, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT);
-        AudioRecord rec = null;
-        int ch = 2;
-        if (minStereo > 0) {
-            try {
-                rec = open(source, sampleRate, 2, minStereo);
-            } catch (Throwable t) {
-                rec = null;
-            }
-        }
-        if (rec == null) {
-            ch = 1;
-            int minMono = AudioRecord.getMinBufferSize(
-                    sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-            if (minMono <= 0) {
-                throw new IllegalStateException("AudioRecord unavailable");
-            }
-            rec = open(source, sampleRate, 1, minMono);
-        }
-        this.channels = ch;
-        this.record = rec;
+        this.input = AudioInput.open(source, sampleRate);
+        this.channels = input.channels();
         MediaFormat format = MediaFormat.createAudioFormat(
                 MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, channels);
         format.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
@@ -62,28 +40,7 @@ final class AacEncoder {
         codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
         codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
         codec.start();
-        record.startRecording();
-    }
-
-    private static AudioRecord open(int source, int sampleRate, int channels, int minBuf) {
-        int mask = channels == 2
-                ? AudioFormat.CHANNEL_IN_STEREO
-                : AudioFormat.CHANNEL_IN_MONO;
-        AudioFormat format = new AudioFormat.Builder()
-                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .setSampleRate(sampleRate)
-                .setChannelMask(mask)
-                .build();
-        AudioRecord rec = new AudioRecord.Builder()
-                .setAudioSource(source)
-                .setAudioFormat(format)
-                .setBufferSizeInBytes(Math.max(minBuf * 2, sampleRate * channels))
-                .build();
-        if (rec.getState() != AudioRecord.STATE_INITIALIZED) {
-            rec.release();
-            throw new IllegalStateException("AudioRecord init failed for source " + source);
-        }
-        return rec;
+        Logs.i("AUDIO_ENCODER source=" + source + " ch=" + channels);
     }
 
     int channels() {
@@ -101,17 +58,17 @@ final class AacEncoder {
     void pump(Sink sink) {
         if (!inputEosRequested) {
             for (int round = 0; round < 4; round++) {
-                int n = record.read(pcm, 0, pcm.length, AudioRecord.READ_NON_BLOCKING);
+                int n = input.read(pcm);
                 if (n <= 0) {
                     break;
                 }
                 int idx = codec.dequeueInputBuffer(20_000L);
                 if (idx >= 0) {
-                    ByteBuffer input = codec.getInputBuffer(idx);
-                    if (input != null) {
-                        input.clear();
-                        int len = Math.min(n, input.remaining());
-                        input.put(pcm, 0, len);
+                    ByteBuffer in = codec.getInputBuffer(idx);
+                    if (in != null) {
+                        in.clear();
+                        int len = Math.min(n, in.remaining());
+                        in.put(pcm, 0, len);
                         codec.queueInputBuffer(idx, 0, len, currentPtsUs(), 0);
                         bytesFed += len;
                     } else {
@@ -170,11 +127,7 @@ final class AacEncoder {
 
     void close() {
         try {
-            record.stop();
-        } catch (Throwable ignored) {
-        }
-        try {
-            record.release();
+            input.close();
         } catch (Throwable ignored) {
         }
         try {

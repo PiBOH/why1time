@@ -16,6 +16,8 @@ dist/
 .idea/
 
 # Signing material — never committed
+keys/
 debug.keystore
 *.keystore
 *.jks
+*.keystore.base64

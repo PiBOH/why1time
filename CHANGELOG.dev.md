@@ -7,6 +7,106 @@ not used as the GitHub release body.
 
 ---
 
+## 0.1.1 — 2026-12-27
+
+### Changed
+
+- **System/call audio at media volume 0 (`AudioInput.java`)**: legacy
+  `REMOTE_SUBMIX` + `fixedVolume` was unreliable — AOSP `AudioService` reports
+  `isFixedVolumeDevice`/`isFullVolumeDevice` false while
+  `RecordingActivityMonitor.isLegacyRemoteSubmixActive()` is true (address
+  "0"), so the forced-full-volume apply races the monitor event; on the
+  emulator it worked only intermittently. Replaced with a dynamic
+  `AudioPolicy` carrying one `AudioMix` (`ROUTE_FLAG_LOOP_BACK_RENDER` = 3,
+  usages 0–14 and 16 including `VOICE_COMMUNICATION`, 48 kHz stereo PCM) and
+  `AudioPolicy.createAudioRecordSink` on `REMOTE_SUBMIX`; the mix copies at
+  full scale, so capture works while the stream volume is 0 and normal
+  playback/volume are untouched. Reflection path: `AudioMixingRule$Builder`
+  `addRule(attr, 0x1)`, `AudioMix$Builder(rule).setFormat/setRouteFlags(3)`,
+  `AudioPolicy$Builder(null).addMix(mix)`, `registerAudioPolicyStatic`,
+  `unregisterAudioPolicyAsyncStatic`. Policies are kept in a map keyed by
+  `AudioRecord` and released with it. Fallback chain: policy without usages
+  2/3 → legacy `REMOTE_SUBMIX` `fixedVolume` → plain `REMOTE_SUBMIX`.
+- **Automatic audio source**: protocol accepts `auto`; app defaults to it and
+  lists **Automatic** first (`source_auto` strings, `ProtocolTest` AUTO cases).
+  `AutoInput` opens the policy sink, `VOICE_CALL` and `MIC`; per 10 ms chunk it
+  uses system audio (+ microphone during a call) when the sink is active, then
+  call audio only while a call is running (`IAudioService.getMode()` via
+  reflection, modes 2/3, cached and rechecked every 50 chunks), then the
+  microphone, else silence. The `isInCall()` gate exists because the emulator
+  `VOICE_CALL` leaks a loud phantom signal (rms ~16931) outside calls.
+- **Signing**: generated `keys/release.keystore` (JKS, alias `upload`, RSA
+  4096, validity 10000, DN `CN=PiBOH, OU=Why1Time, O=PiBOH, C=IT`) and
+  `keys/debug.keystore` (JKS, alias `androiddebugkey`, store/key password
+  `android`), with `.base64` copies; `keys/` and `*.keystore.base64` stay
+  gitignored. GitHub secrets set on `PiBOH/why1time`: `KEYSTORE_BASE64`,
+  `STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, `DEBUG_KEYSTORE_BASE64`.
+  `app/build.gradle.kts` signs debug builds from `DEBUG_KEYSTORE_PATH`
+  (`DEBUG_STORE_PASSWORD`/`DEBUG_KEY_ALIAS`/`DEBUG_KEY_PASSWORD`, defaults
+  `android`/`androiddebugkey`/`android`); both workflows decode
+  `DEBUG_KEYSTORE_BASE64` into `$RUNNER_TEMP/debug.keystore` and export
+  `DEBUG_KEYSTORE_PATH`; `ensure_debug_keystore` skips throwaway keygen when
+  it is set.
+- **Installers (`install/install-why1time.cmd|.sh`)** rewritten: signature
+  mismatch (`INSTALL_FAILED_UPDATE_INCOMPATIBLE` / certificate error) removes
+  the old app and retries; version downgrade retries with `-d`; permissions
+  step appends `com.piboh.why1time/com.piboh.why1time.OverlayService` to the
+  existing `enabled_accessibility_services`, sets `accessibility_enabled 1`,
+  `ACCESS_RESTRICTED_SETTINGS allow`, `RUN_ANY_IN_BACKGROUND allow`,
+  `deviceidle whitelist +pkg`; root is checked after installing app and
+  permissions, and when missing the app stays installed while the script
+  exits 1 with `[ERROR]` + `[SOLUTION]`; with root it pushes/unpacks the
+  module to `/data/adb/modules/why1time` (0755/0644), reboots, waits for boot
+  and re-verifies accessibility. adb is autodetected in PATH and standard SDK
+  paths. `.cmd` uses `ERR_MSG`/`SOL_MSG` + `goto :fail` labels and always
+  `pause`s (CRLF); `.sh` uses `die` (LF).
+- **Overlay permission step removed**: the app declares no permissions and
+  draws overlay/bubble with `TYPE_ACCESSIBILITY_OVERLAY`, so
+  `SYSTEM_ALERT_WINDOW` is unnecessary; on the real Android 14 phone tested
+  `appops set ... SYSTEM_ALERT_WINDOW allow` returned 0 but the op stayed
+  `default` (unrequested op ignored by the vendor ROM), which made the
+  installer's own verification fail.
+- **Version**: `version.txt` → `0.1.1` / versionCode `2` / `nightly`; helper
+  and module rebuilt with the final `AudioInput.java` (module zip 25,389
+  bytes).
+
+### Test evidence
+
+- Emulator (AOSP Android 14 x86_64, helper UID 1000, release APK 0.1.1, media
+  volume 0 throughout, 2026-12-27): explicit `system` + VoIP 880 Hz tone —
+  policy sink `ch=2 usages=16`, decoded clean 880 Hz, peak ~11520, rms ~8095;
+  `auto` + media 440 Hz — `pick=sys`, decoded clean 440 Hz, peak ~11540, rms
+  ~8098; `auto` + VoIP 880 Hz — clean 880 Hz (first 0.5 s transient peak
+  ~32271); `auto` with no tone — mic fallback (peak ~10, rms ~4.5); media
+  volume stayed 0 in every run. Explicit `call` captured the VoIP tone via
+  `VOICE_CALL`.
+- Real phone (stock Android 14, locked bootloader, no root; 2026-12-27):
+  `.cmd` and `.sh` installers both installed release 0.1.1 (versionCode 2)
+  over debug-signed 0.1.0 by removing and reinstalling on signature mismatch;
+  accessibility service enabled and bound (`dumpsys accessibility`), appops
+  `RUN_ANY_IN_BACKGROUND: allow`, `ACCESS_RESTRICTED_SETTINGS: allow`,
+  deviceidle whitelist entry present; app launched to
+  `topResumedActivity`; root step failed with `[ERROR]` + `[SOLUTION]` and
+  exit 1 with the app left installed; missing-APK failure path printed
+  `[ERROR]` + `[SOLUTION]` with exit 1 in both scripts; media volume stayed 0.
+  The helper cannot run on this phone (no root).
+- Local Gradle (2026-12-27): `:app:testDebugUnitTest :app:assembleDebug` with
+  `DEBUG_KEYSTORE_PATH=$PWD/keys/debug.keystore` passed — 6/6 tests, debug APK
+  21,734,460 bytes signed with the debug keystore (certificate SHA-256
+  `7da59afc...`); release APK 17,742,282 bytes signed with the release
+  keystore (certificate SHA-256 `a968ad87...`).
+
+### Open / not verified on hardware
+
+- Rooted physical phone: KernelSU/APatch module boot, `su 1000` in
+  `service.sh`, helper SELinux context.
+- Real WhatsApp view-once media, cellular calls, VoIP audio fidelity on
+  hardware, speaker audibility during capture.
+- Signed `v0.1.1` GitHub release (dispatch with `build_type=both`,
+  `allow_unsigned=false`).
+
+---
+
 ## 0.1.0 — 2026-12-23
 
 ### Added

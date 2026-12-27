@@ -353,7 +353,7 @@ public final class Main {
         final FileDescriptor fd = fds[0];
         String[] parts = line.split("\\s+");
         final int source = parseSource(parts.length > 1 ? parts[1] : "");
-        if (source < 0) {
+        if (source == Integer.MIN_VALUE || source == AudioInput.SOURCE_NONE) {
             AudioSession.closeFd(fd);
             sendLine("ERROR bad_source");
             return false;
@@ -400,6 +400,8 @@ public final class Main {
 
     private static int parseSource(String token) {
         switch (token) {
+            case "auto":
+                return AudioInput.SOURCE_AUTO;
             case "system":
                 return MediaRecorder.AudioSource.REMOTE_SUBMIX;
             case "call":
@@ -409,7 +411,7 @@ public final class Main {
             case "voice_comm":
                 return MediaRecorder.AudioSource.VOICE_COMMUNICATION;
             case "none":
-                return -1;
+                return AudioInput.SOURCE_NONE;
             default:
                 return Integer.MIN_VALUE;
         }

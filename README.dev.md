@@ -48,7 +48,29 @@ Three components, one privilege boundary:
   only. A/V presentation timestamps use the monotonic clock.
 - **Audio only:** `AudioRecord` (48 kHz, 16-bit, stereo/mono fallback) → AAC-LC
   128 kbps → `MediaMuxer` M4A in the app FD.
-- **Sources:** `system` → `REMOTE_SUBMIX`, `call` → `VOICE_CALL`,
+- **Audio input (`AudioInput.java`):**
+  - `system` registers a dynamic `AudioPolicy` with one `AudioMix`
+    (`ROUTE_FLAG_LOOP_BACK_RENDER` = 3, usages 0–14 and 16 including
+    `VOICE_COMMUNICATION`, 48 kHz stereo PCM) and records through
+    `AudioPolicy.createAudioRecordSink` on `REMOTE_SUBMIX`. The mix copies
+    audio at full scale, so capture works while the media volume is 0 and never
+    changes the volume or normal playback. Legacy `REMOTE_SUBMIX` +
+    `fixedVolume` is not tried first: `AudioService.isFixedVolumeDevice`
+    returns false once the recording monitor marks legacy submix active, and
+    the forced-volume apply races that event.
+  - Fallback chain: register the policy without usages 2 and 3, then legacy
+    `REMOTE_SUBMIX` with `fixedVolume`, then a plain `REMOTE_SUBMIX` record.
+    Active policies are kept in a map keyed by `AudioRecord` and unregistered
+    with `AudioManager.unregisterAudioPolicyAsyncStatic` when the record is
+    released.
+  - `auto` (default in the app) opens the policy sink, `VOICE_CALL` and `MIC`
+    together and picks per 10 ms chunk: system audio (plus microphone while a
+    call is active) when the system bus is active; call audio while a call is
+    active; microphone otherwise; silence when nothing is active. `VOICE_CALL`
+    is trusted only during a call (`IAudioService.getMode()` via reflection,
+    modes 2/3), because on the emulator it leaks a loud phantom signal outside
+    calls.
+- **Sources:** `auto`, `system` → policy loopback sink, `call` → `VOICE_CALL`,
   `mic` → `MIC`, `voice_comm` → `VOICE_COMMUNICATION` (helper accepts it; not
   exposed in the UI), `none` → video without audio.
 - **Trigger:** `InputManagerGlobal.monitorGestureInput("why1time", 0)`
@@ -106,8 +128,8 @@ video is recording. Helper events are logged on stdout (redirected to
 ### `version.txt`
 
 ```
-0.1.0
-1
+0.1.1
+2
 nightly
 ```
 
@@ -160,8 +182,41 @@ Outputs: `app/build/outputs/apk/debug/app-debug.apk`,
 Release signing is read from the environment by `app/build.gradle.kts`:
 `KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_ALIAS` (default `upload`),
 `KEY_PASSWORD`. Without `KEYSTORE_PATH`, `assembleRelease` produces an
-unsigned APK; debug builds use the standard `~/.android/debug.keystore`
-(create it with `keytool` if missing, like the workflows do).
+unsigned APK. Debug builds use `DEBUG_KEYSTORE_PATH` when set (optional
+`DEBUG_STORE_PASSWORD`, `DEBUG_KEY_ALIAS`, `DEBUG_KEY_PASSWORD`; defaults
+`android`, `androiddebugkey`, `android`), otherwise Gradle's
+`~/.android/debug.keystore` (create it with `keytool` if missing, like the
+workflows do).
+
+Signing material lives in `keys/` (gitignored: `keys/`, `*.keystore`,
+`*.keystore.base64`): `keys/release.keystore` (alias `upload`, RSA 4096) and
+`keys/debug.keystore` (alias `androiddebugkey`, store/key password `android`),
+each with a `.base64` copy for the GitHub secrets. Passwords stay in the
+owner's password store, never in the repository. Generate them with:
+
+```bash
+mkdir -p keys
+keytool -genkeypair -noprompt -keystore keys/release.keystore -storetype JKS \
+  -alias upload -keyalg RSA -keysize 4096 -validity 10000 \
+  -dname "CN=PiBOH, OU=Why1Time, O=PiBOH, C=IT"
+keytool -genkeypair -noprompt -keystore keys/debug.keystore -storetype JKS \
+  -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+  -dname "CN=Android Debug,O=Android,C=US" \
+  -storepass android -keypass android
+base64 -w0 keys/release.keystore > keys/release.keystore.base64
+base64 -w0 keys/debug.keystore > keys/debug.keystore.base64
+```
+
+Local signed builds:
+
+```bash
+DEBUG_KEYSTORE_PATH="$PWD/keys/debug.keystore" \
+  ./gradlew :app:assembleDebug --no-daemon
+KEYSTORE_PATH="$PWD/keys/release.keystore" \
+  STORE_PASSWORD='<release store password>' KEY_ALIAS=upload \
+  KEY_PASSWORD='<release key password>' \
+  ./gradlew :app:assembleRelease --no-daemon
+```
 
 ### Emulator smoke test
 
@@ -195,21 +250,32 @@ running after the app closes and stops sessions on peer disconnect/screen off.
 
 Installers (`install/install-why1time.cmd|.sh`) expect `Why1Time.apk` and
 `Why1Time-module-*.zip` next to the script (the release `installer-v*.zip`
-contains both):
+contains both). Every failure prints `[ERROR]` with the cause and `[SOLUTION]`
+with concrete steps; the `.sh` exits 1, the `.cmd` jumps to a `:fail` label and
+always pauses. adb is found in `PATH` and in the usual SDK folders
+(`ANDROID_HOME`, `ANDROID_SDK_ROOT`, `%LOCALAPPDATA%\Android\Sdk`,
+`C:\platform-tools`, `C:\adb`).
 
-1. `adb install -r Why1Time.apk`
-2. push module zip to `/data/local/tmp/`
-3. `su -c` unpack to `/data/adb/modules/why1time` with 0755/0644 permissions
-4. set `enabled_accessibility_services` to
-   `com.piboh.why1time/com.piboh.why1time.OverlayService`
-5. `appops set com.piboh.why1time SYSTEM_ALERT_WINDOW allow`
-6. `adb reboot` and wait for the device
+Steps:
 
-Both scripts print a banner, check the files, `adb`, the device and root
-(`command -v su`, refusing stock/locked phones before touching them), show
-numbered steps and end with a clear success or failure box. The `.cmd` scripts
-pause at the end and on every error path, so a double-clicked window stays
-open on Windows; `.gitattributes` enforces CRLF for `.cmd` and LF for `.sh`.
+1. `adb install -r Why1Time.apk`. On `INSTALL_FAILED_UPDATE_INCOMPATIBLE` /
+signature mismatch the old app is removed and the install retried; on
+`INSTALL_FAILED_VERSION_DOWNGRADE` the install is retried with `-d`.
+2. Permissions: append `com.piboh.why1time/com.piboh.why1time.OverlayService`
+to `secure enabled_accessibility_services` (keeping existing entries), set
+`secure accessibility_enabled 1`, `appops set ... ACCESS_RESTRICTED_SETTINGS
+allow` (Android 13+ sideload gate), `appops set ... RUN_ANY_IN_BACKGROUND
+allow`, `dumpsys deviceidle whitelist +com.piboh.why1time`. No
+`SYSTEM_ALERT_WINDOW` grant: the overlay and bubble use
+`TYPE_ACCESSIBILITY_OVERLAY`, the app declares no permissions, and on at least
+one vendor ROM `appops set ... SYSTEM_ALERT_WINDOW allow` is silently ignored
+for an app that did not request it.
+3. Root check (`command -v su`). If root is missing the app and permissions
+stay installed and the script exits 1 with `[ERROR]` and `[SOLUTION]` naming
+KernelSU/APatch and the unlocked-bootloader requirement.
+4. Push the module zip to `/data/local/tmp/`, unpack with `su -c` to
+`/data/adb/modules/why1time` with 0755/0644 permissions, reboot, wait for
+`sys.boot_completed=1`, then verify the accessibility service is still set.
 
 Uninstallers remove `/data/adb/modules/why1time`, reset the accessibility
 service (`settings delete secure enabled_accessibility_services`), uninstall
@@ -229,7 +295,8 @@ reboot to stop the running helper.
 - Steps: checkout → JDK 21 → Android SDK (`platforms;android-34`,
   `build-tools;34.0.0`, licenses) → resolve version from `version.txt` →
   extract the `## [<version>]` section from `CHANGELOG.md` into
-  `release/changelog.md` → app unit tests → `tools/build_module.sh` → build
+  `release/changelog.md` → app unit tests → `tools/build_module.sh` →
+  prepare debug keystore from `DEBUG_KEYSTORE_BASE64` → build
   APK (signed when secrets are valid, otherwise debug fallback) → copy module
   zip, build `Why1Time-installer-v<version>.zip`, write `SHA256SUMS` → verify
   each APK with `aapt2 dump badging` (package, versionName, versionCode) and
@@ -241,8 +308,12 @@ reboot to stop the running helper.
 - Tag: `v<version>`; `prerelease` when channel in `version.txt` is not
   `stable`.
 - Signing secrets: `KEYSTORE_BASE64` (base64 of the JKS), `STORE_PASSWORD`,
-  `KEY_ALIAS` (default `upload`), `KEY_PASSWORD`. Without valid secrets a
-  debug-signed APK is published and the step logs a warning.
+  `KEY_ALIAS` (default `upload`), `KEY_PASSWORD`, and
+  `DEBUG_KEYSTORE_BASE64` (base64 of `keys/debug.keystore`). Both workflows
+  decode `DEBUG_KEYSTORE_BASE64` into `$RUNNER_TEMP/debug.keystore` and export
+  `DEBUG_KEYSTORE_PATH`; without it a throwaway debug keystore is generated.
+  Without valid release secrets a debug-signed APK is published and the step
+  logs a warning; with `allow_unsigned=false` the build fails instead.
 
 ### `.github/workflows/nightly-apk.yml`
 
@@ -305,12 +376,34 @@ Still open on a rooted physical device (KernelSU/APatch):
 - `su 1000 sh -c ...` in `service.sh` and the helper's SELinux context
   (`u:r:su:s0` on the emulator; KernelSU/APatch may differ and could require a
   policy rule, in which case work stops and the owner is asked).
-- Speaker still audible during call/VoIP capture (`MODIFY_AUDIO_ROUTING` mix was
-  not tested).
-- VoIP/phone call audio fidelity (emulator voice path distorted/stopped the
-  tone after ~0.5 s).
+- Speaker still audible during call/VoIP capture on real hardware.
 - Real WhatsApp view-once photo/video/voice capture and cellular calls (require
   SIM and a logged-in WhatsApp session).
 - Display rotation during capture is not handled; the virtual display uses the
   size detected at helper start.
 - DRM/protected content is explicitly out of scope.
+
+Verified locally and on devices (2026-12-27):
+
+- Emulator (AOSP Android 14 x86_64, helper as UID 1000, release APK 0.1.1,
+  media volume 0 throughout): explicit `system` + VoIP 880 Hz tone registered
+  the dynamic policy (`ch=2 usages=16`) and decoded a clean 880 Hz tone (peak
+  ~11520, rms ~8095); `auto` + media 440 Hz picked the system sink and decoded
+  clean 440 Hz (peak ~11540, rms ~8098); `auto` + VoIP 880 Hz decoded clean
+  880 Hz; `auto` with no tone fell back to microphone; media volume stayed 0.
+  Explicit `call` captured the tone through `VOICE_CALL` in earlier runs.
+- Real phone (stock firmware, locked bootloader, no root; 2026-12-27):
+  `install-why1time.cmd` and `install-why1time.sh` both installed the signed
+  release APK 0.1.1 (versionCode 2) over a debug-signed 0.1.0 (automatic
+  remove + reinstall on signature mismatch), enabled the accessibility service
+  (reported bound in `dumpsys accessibility`), granted
+  `RUN_ANY_IN_BACKGROUND` / `ACCESS_RESTRICTED_SETTINGS` and the deviceidle
+  whitelist, and launched the app (`topResumedActivity`). The root step then
+  failed with `[ERROR]` + `[SOLUTION]` and exit code 1, leaving the app
+  installed; missing-APK failure paths printed `[ERROR]` + `[SOLUTION]` in
+  both scripts; media volume stayed 0.
+- `SYSTEM_ALERT_WINDOW` step removed from the installers: the app declares no
+  permissions and draws its overlay/bubble with `TYPE_ACCESSIBILITY_OVERLAY`;
+  the vendor ROM ignored `appops set ... SYSTEM_ALERT_WINDOW allow` for an
+  unrequested op and the installer's own check failed on it.
+- GitHub Actions signed release `v0.1.1` (to be recorded after dispatch).

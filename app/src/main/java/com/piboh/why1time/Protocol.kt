@@ -10,13 +10,14 @@ object Protocol {
     const val VERSION = 1
 
     enum class AudioSource(val token: String) {
+        AUTO("auto"),
         SYSTEM("system"),
         CALL("call"),
         MIC("mic");
 
         companion object {
             fun fromToken(token: String?): AudioSource =
-                entries.firstOrNull { it.token == token } ?: SYSTEM
+                entries.firstOrNull { it.token == token } ?: AUTO
         }
     }
 

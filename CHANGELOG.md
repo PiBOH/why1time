@@ -3,6 +3,27 @@
 All notable user-facing changes to Why1Time are listed here. Developer and
 engineering notes live in [CHANGELOG.dev.md](CHANGELOG.dev.md).
 
+## [0.1.1] - 2026-12-27
+
+### ✨ Added
+
+- **Automatic audio source**: new default source. It picks system playback, calls/VoIP or the microphone by itself and follows the phone between them.
+- **Signed release APK and fixed debug key**: release builds are signed with the project release key; debug builds use a fixed debug key so updates install over each other.
+- **Release and debug keystores**: provided as keystore files and base64 text for the GitHub secrets.
+
+### 🔧 Changed
+
+- **Audio capture works with the media volume at 0**: system and call/VoIP audio are captured through an audio policy loopback mix, independent of the speaker volume. The volume is not changed.
+- **Installer**: installs over an older build with a different signature automatically (removes the old app and reinstalls), grants the accessibility service and background permissions automatically, and checks root afterwards.
+- **Installer errors**: every failure prints `[ERROR]` with the cause and `[SOLUTION]` with concrete steps; the Windows window always stays open.
+- Installer no longer asks for the overlay permission: the overlay and bubble use the accessibility overlay and need no separate permission.
+
+### 🐛 Fixed
+
+- Audio capture returned silence with the media volume at 0; fixed with the loopback mix.
+- Installer failed on a real phone at the overlay permission step; the permission is not needed and the step is removed.
+- Installer did not install the app over an older differently-signed build; it now removes and reinstalls automatically.
+
 ## [0.1.0] - 2026-12-23
 
 ### ✨ Added
