@@ -102,8 +102,11 @@ not used as the GitHub release body.
   `service.sh`, helper SELinux context.
 - Real WhatsApp view-once media, cellular calls, VoIP audio fidelity on
   hardware, speaker audibility during capture.
-- Signed `v0.1.1` GitHub release (dispatch with `build_type=both`,
-  `allow_unsigned=false`).
+- (resolved) Signed `v0.1.1` GitHub release: `Auto Release` dispatch run
+  `52152573307` (`build_type=both`, `allow_unsigned=false`) succeeded and
+  published pre-release `v0.1.1` with signed release and debug APKs, module
+  zip, installer zip, `changelog.md` and `SHA256SUMS` (all checksums OK);
+  `Nightly APK` push run `52152573366` succeeded.
 
 ---
 

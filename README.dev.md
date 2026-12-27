@@ -406,4 +406,11 @@ Verified locally and on devices (2026-12-27):
   permissions and draws its overlay/bubble with `TYPE_ACCESSIBILITY_OVERLAY`;
   the vendor ROM ignored `appops set ... SYSTEM_ALERT_WINDOW allow` for an
   unrequested op and the installer's own check failed on it.
-- GitHub Actions signed release `v0.1.1` (to be recorded after dispatch).
+- GitHub Actions (2026-12-27): `Auto Release` dispatch run `52152573307`
+  succeeded and published the pre-release `v0.1.1` with signed
+  `Why1Time.apk` / `Why1Time_v0.1.1.apk` (release certificate SHA-256
+  `a968ad87...`), `Why1Time-debug.apk` / `Why1Time_v0.1.1-debug.apk` (debug
+  certificate SHA-256 `7da59afc...`), `Why1Time-module-v0.1.1.zip`,
+  `Why1Time-installer-v0.1.1.zip`, `changelog.md` and `SHA256SUMS`; all
+  checksums verify and the installer zip carries the updated scripts.
+  `Nightly APK` push run `52152573366` succeeded on the same commit.
