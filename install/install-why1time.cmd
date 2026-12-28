@@ -2,7 +2,7 @@
 setlocal EnableExtensions EnableDelayedExpansion
 title Why1Time Installer
 
-rem One-click installer for a rooted Android 12+ device (KernelSU or APatch).
+rem One-click installer for a rooted Android 12+ device (Magisk).
 rem Keep Why1Time.apk and Why1Time-module-*.zip in the same folder as this script.
 rem Every failure prints [ERROR] and [SOLUTION]; the window always pauses.
 
@@ -28,11 +28,13 @@ echo.
 echo   This will:
 echo     1. Install the Why1Time app on the phone
 echo     2. Grant the permissions the app needs
-echo     3. Install the Why1Time root module (KernelSU / APatch)
+echo     3. Install the Why1Time root module (Magisk)
 echo     4. Reboot the phone
 echo.
-echo   Keep the phone unlocked and connected. Approve the root
-echo   request on the phone when KernelSU or APatch asks.
+echo   Keep the phone unlocked and connected. On Magisk 31.1 or newer,
+echo   open Magisk, Superuser tab, tap + and enable Shell before running
+echo   this script. On older Magisk, approve the root request on the
+echo   phone when asked.
 echo.
 echo ------------------------------------------------------------
 echo  Checking files and adb...
@@ -168,17 +170,32 @@ if errorlevel 1 (
 echo   OK  Accessibility and background permissions granted
 echo.
 
-echo   [3/5] Checking root on the phone...
-call "%ADB%" shell "command -v su >/dev/null 2>&1" >nul 2>&1
+echo   [3/5] Checking Magisk and root on the phone...
+call "%ADB%" shell "magisk -c" >"%LOGFILE%" 2>&1
+findstr /I /C:"MAGISK" "%LOGFILE%" >nul 2>&1
 if errorlevel 1 (
   echo.
   echo   The app and its permissions are installed, but the capture helper
-  echo   cannot start without root.
-  set "ERR_MSG=No root: su was not found on the phone. The app is installed, but the Why1Time helper was not."
-  set "SOL_MSG=Why1Time needs KernelSU or APatch on a phone with an UNLOCKED bootloader. Stock firmware with a locked bootloader cannot run the helper. Steps: 1. Use a phone whose bootloader can be unlocked; unlocking erases its data. 2. Install KernelSU or APatch by patching the boot image. 3. Connect that phone and run this script again. The app on this phone can open, but capture stays disabled until the helper runs."
+  echo   cannot start without Magisk root.
+  set "ERR_MSG=Magisk was not found on the phone. The app is installed, but the Why1Time helper was not."
+  set "SOL_MSG=Why1Time needs Magisk on a phone with an UNLOCKED bootloader. Stock firmware with a locked bootloader cannot run the helper. Steps: 1. Use a phone whose bootloader can be unlocked; unlocking erases its data. 2. Install Magisk by patching the boot image with the Magisk app. If another root method is installed, restore the stock boot image first, then install Magisk. 3. Connect that phone and run this script again. The app on this phone can open, but capture stays disabled until the helper runs."
   goto :fail
 )
-echo   OK  Root    : su found
+set "MAGISK_VER="
+for /f "usebackq delims=" %%V in ("%LOGFILE%") do if not defined MAGISK_VER set "MAGISK_VER=%%V"
+echo   OK  Magisk  : !MAGISK_VER!
+echo         Approve Shell root in Magisk if asked.
+call "%ADB%" shell "su -c 'echo ROOT_OK'" >"%LOGFILE%" 2>&1
+findstr /I /C:"ROOT_OK" "%LOGFILE%" >nul 2>&1
+if errorlevel 1 (
+  echo   adb output:
+  type "%LOGFILE%"
+  echo.
+  set "ERR_MSG=Root access was denied: Magisk is installed, but su did not run as root."
+  set "SOL_MSG=Allow root for the ADB shell in Magisk: Magisk 31.1 or newer: open Magisk, Superuser tab, tap + and enable Shell, then run this script again. Older Magisk: approve the root prompt, or set Superuser access to Apps and ADB. The app and its permissions are already installed."
+  goto :fail
+)
+echo   OK  Root    : su found and allowed
 echo.
 
 echo   [4/5] Installing the root module...
@@ -195,20 +212,22 @@ if errorlevel 1 (
   set "SOL_MSG=Reconnect the USB cable, unlock the phone and run this script again. If the phone storage is full, free some space first."
   goto :fail
 )
-echo         Approve the root request on the phone if asked.
-call "%ADB%" shell "su -c 'rm -rf /data/adb/modules/why1time && mkdir -p /data/adb/modules/why1time && unzip -o /data/local/tmp/why1time-module.zip -d /data/adb/modules/why1time >/dev/null && chmod -R 0755 /data/adb/modules/why1time && chmod 0644 /data/adb/modules/why1time/module.prop /data/adb/modules/why1time/helper/why1time-helper.jar'" >"%LOGFILE%" 2>&1
+echo         Approve Shell root in Magisk if asked.
+rem Magisk installs the module through its own installer (staged in
+rem modules_update until reboot).
+call "%ADB%" shell "su -c 'M=$(command -v magisk 2>/dev/null); [ x$M = x ] && M=/data/adb/magisk/magisk; rm -rf /data/adb/modules/why1time /data/adb/modules_update/why1time && $M --install-module /data/local/tmp/why1time-module.zip'" >"%LOGFILE%" 2>&1
 if errorlevel 1 (
   echo   adb output:
   type "%LOGFILE%"
   set "ERR_MSG=The root module could not be installed on the phone."
-  set "SOL_MSG=1. Open KernelSU or APatch on the phone and approve the root request for Shell. 2. Make sure the phone runs KernelSU or APatch, not stock firmware. 3. Run this script again. You can also install Why1Time-module-*.zip directly in the KernelSU or APatch app."
+  set "SOL_MSG=1. Open Magisk on the phone and allow root for the ADB shell: Magisk 31.1 or newer: Superuser tab, tap + and enable Shell; older Magisk: approve the prompt or set Superuser access to Apps and ADB. 2. Run this script again. You can also install Why1Time-module-*.zip directly in the Magisk app."
   goto :fail
 )
-call "%ADB%" shell "su -c 'test -f /data/adb/modules/why1time/module.prop && test -f /data/adb/modules/why1time/helper/why1time-helper.jar && echo MODULE_OK'" >"%LOGFILE%" 2>&1
+call "%ADB%" shell "su -c 'F=/data/adb/modules/why1time; [ -f $F/module.prop ] || F=/data/adb/modules_update/why1time; [ -f $F/module.prop ] && [ -f $F/helper/why1time-helper.jar ] && echo MODULE_OK'" >"%LOGFILE%" 2>&1
 findstr /I /C:"MODULE_OK" "%LOGFILE%" >nul 2>&1
 if errorlevel 1 (
   set "ERR_MSG=The root module files are missing after installation."
-  set "SOL_MSG=Open KernelSU or APatch on the phone, approve the root request, and run this script again. Check that the phone is rooted with KernelSU or APatch and that /data/adb/modules is writable."
+  set "SOL_MSG=Open Magisk on the phone, allow root for the ADB shell, and run this script again. Check that Magisk is installed and that /data/adb/modules is writable."
   goto :fail
 )
 echo   OK  Module  : installed
@@ -224,7 +243,7 @@ if errorlevel 1 (
 call "%ADB%" wait-for-device >"%LOGFILE%" 2>&1
 if errorlevel 1 (
   set "ERR_MSG=The phone did not come back after the reboot."
-  set "SOL_MSG=Wait for the phone to finish booting, unlock it, then open Why1Time. If the helper is not connected, check that the Why1Time module is enabled in KernelSU or APatch."
+  set "SOL_MSG=Wait for the phone to finish booting, unlock it, then open Why1Time. If the helper is not connected, check that the Why1Time module is enabled in the Magisk app."
   goto :fail
 )
 set /a BOOT_TRIES=0

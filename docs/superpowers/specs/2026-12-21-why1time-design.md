@@ -1,7 +1,7 @@
 # Why1Time — Design
 
 Data: 2026-12-21
-Stato: approvato dall'Owner il 2026-12-21. Aggiornato il 2026-12-23: root confermata necessaria; serve un secondo dispositivo con bootloader sbloccabile. Prossimo passo: piano di implementazione.
+Stato: approvato dall'Owner il 2026-12-21. Aggiornato il 2026-12-23: root confermata necessaria; serve un secondo dispositivo con bootloader sbloccabile. Aggiornato il 2026-12-28: l'Owner ha scelto Magisk come unico root; modulo e installer supportano solo Magisk. Prossimo passo: piano di implementazione.
 
 ## 1. Intent e perché
 
@@ -14,7 +14,7 @@ L'Owner vuole un'app Android che catturi screenshot, video dello schermo e audio
 - Trigger: pressione lunga sul tasto quadrato (Recents) apre un overlay di accessibilità; il tap breve apre Recents come sempre. Fallback per navigazione a gesti: bolla flottante, tile Quick Settings, rilevamento schermata Recents.
 - App con UID normale, nessun root concesso all'app; UI Compose in stile Apple / glassmorphism.
 - Salvataggio in MediaStore (`Pictures/Why1Time`, `Movies/Why1Time`, `Music/Why1Time` o `Recordings/Why1Time`) senza permessi di storage.
-- Installazione 1 click: script su PC con adb + root (KernelSU o APatch, non Magisk).
+- Installazione 1 click: script su PC con adb + root (Magisk).
 - Android 12+ (minSdk 31), target Android 14 (targetSdk 34).
 
 ### 2.1 Casi concreti e verifica visibile
@@ -44,10 +44,10 @@ Anti-obiettivi (se accadono, il progetto fallisce):
 ## 4. Vincoli
 
 Dall'Owner:
-- Niente Magisk. Root solo tramite KernelSU o APatch.
+- Root solo tramite Magisk (scelto dall'Owner il 2026-12-28: unico root supportato, perché è più facile da revertire).
 - Root molto limitata: non deve andare oltre lo scopo della cattura.
 - Il telefono quotidiano ha bootloader bloccato e non si tocca: niente root, niente wipe. Lo sviluppo e i test girano su emulatore Android 14 rootato.
-- La root richiede il bootloader sbloccato (patch dell'immagine di boot per KernelSU/APatch; nessuna ROM custom, nessun bootloader custom). Lo sblocco cancella i dati e rompe Play Integrity/banking. Per questo serve un secondo dispositivo dedicato con bootloader sbloccabile; il telefono quotidiano resta intatto.
+- La root richiede il bootloader sbloccato (patch dell'immagine di boot con Magisk; nessuna ROM custom, nessun bootloader custom). Lo sblocco cancella i dati e rompe Play Integrity/banking. Per questo serve un secondo dispositivo dedicato con bootloader sbloccabile; il telefono quotidiano resta intatto.
 - Attivazione solo su richiesta; un click per altri utenti.
 - Esclusi CVE-2025-32322 e HDMI/camera esterna.
 - Unlicense; niente codice GPL/AGPL.
@@ -63,7 +63,7 @@ Tecnici (Android 14, verificati su AOSP `android-14.0.0_r1`):
 
 - **A — Shizuku / ADB shell (UID 2000).** Audio sì, schermo `FLAG_SECURE` no: mancano `CAPTURE_SECURE_VIDEO_OUTPUT` e `CAPTURE_BLACKOUT_CONTENT`. Scartato dopo analisi AOSP e permessi reali.
 - **B — Root + LSPosed/Zygisk o patch `services.jar`.** Rimuove `FLAG_SECURE`, ma hook nel sistema, footprint grande, moduli esistenti GPL/AGPL, root comunque necessario. Scartato per il vincolo "root limitato" e per la licenza.
-- **C — Modulo root + helper UID 1000 + app UID normale.** Scelto dall'Owner il 2026-12-21. Il modulo (KernelSU/APatch) avvia un helper che scende a UID 1000 (`AID_SYSTEM`); l'helper crea un display virtuale sicuro e registra l'audio; l'app resta un'app normale e parla con l'helper via socket locale.
+- **C — Modulo root + helper UID 1000 + app UID normale.** Scelto dall'Owner il 2026-12-21. Il modulo (Magisk) avvia un helper che scende a UID 1000 (`AID_SYSTEM`); l'helper crea un display virtuale sicuro e registra l'audio; l'app resta un'app normale e parla con l'helper via socket locale.
 
 ### 5.1 Perché la root è necessaria (confermato il 2026-12-23)
 
@@ -78,7 +78,7 @@ Domanda dell'Owner: "la root è proprio necessaria? perché io non voglio usare 
 | Microfono | sì | sì |
 | Pressione lunga su Recents | sì | no; fallback bolla, tile o notifica |
 
-La variante senza root sarebbe un normale registratore di schermo e non copre i casi concreti del §2.1: resta fuori scope. La strada C resta quindi la scelta. La root non richiede un bootloader custom né una ROM custom: richiede lo sblocco del bootloader per installare KernelSU/APatch, con wipe dei dati e perdita di Play Integrity. L'Owner non sblocca il telefono quotidiano: lo sviluppo, i test reali e l'uso dell'app completa richiedono un secondo dispositivo con bootloader sbloccabile.
+La variante senza root sarebbe un normale registratore di schermo e non copre i casi concreti del §2.1: resta fuori scope. La strada C resta quindi la scelta. La root non richiede un bootloader custom né una ROM custom: richiede lo sblocco del bootloader per installare Magisk, con wipe dei dati e perdita di Play Integrity. L'Owner non sblocca il telefono quotidiano: lo sviluppo, i test reali e l'uso dell'app completa richiedono un secondo dispositivo con bootloader sbloccabile.
 
 ## 6. Architettura
 
@@ -142,11 +142,11 @@ Flusso:
 
 ## 10. Modulo e installazione
 
-- **Modulo (per KernelSU/APatch, senza Magisk):** usa lo stesso formato file dei moduli Magisk (`module.prop`, `service.sh`) perché KernelSU e APatch lo accettano; Magisk non è richiesto né supportato. File: `module.prop`, `service.sh`, `helper/why1time-helper.jar` (dex). `service.sh` lancia l'helper droppando a UID 1000 e termina; niente `post-fs-data.sh` se non serve.
+- **Modulo (per Magisk):** usa il formato standard dei moduli Magisk (`module.prop`, `service.sh`). File: `module.prop`, `service.sh`, `helper/why1time-helper.jar` (dex). `service.sh` lancia l'helper droppando a UID 1000 con `su 1000 -c ...` e termina; niente `post-fs-data.sh` se non serve.
 - **Script di installazione (1 click):** `install-why1time.cmd` (Windows) e `install-why1time.sh` (Linux/macOS):
   1. controlla device adb collegato e sbloccato;
   2. `adb install -r Why1Time.apk`;
-  3. copia il modulo in `/data/local/tmp`, esegue copia in `/data/adb/modules/why1time/` via `su` (una sola conferma nel manager KernelSU/APatch), imposta permessi;
+  3. copia il modulo in `/data/local/tmp` e lo installa con `magisk --install-module`;
   4. abilita il servizio di accessibilità (`settings put secure enabled_accessibility_services ...`), concede l'overlay (`appops set com.piboh.why1time SYSTEM_ALERT_WINDOW allow`);
   5. riavvia, attende il device, controlla che l'helper risponda.
 - **Disinstallazione:** `uninstall-why1time` rimuove modulo, disabilita accessibilità, disinstalla l'app.
@@ -176,7 +176,7 @@ Spike usa-e-getta in `.ignore/m0/` (non entra nel prodotto). Deve dimostrare:
 5. Schermo spento / app terminata → l'helper ferma la cattura e rilascia tutto.
 
 Limiti dichiarati:
-- L'installazione tramite modulo KernelSU/APatch e il contesto SELinux di `service.sh` vanno provati su un dispositivo rooted reale, oggi non disponibile. L'emulatore verifica la logica (helper UID 1000 lanciato da root) ma non il modulo manager.
+- L'installazione tramite modulo Magisk e il contesto SELinux di `service.sh` vanno provati su un dispositivo rooted reale, oggi non disponibile. L'emulatore verifica la logica (helper UID 1000 lanciato da root) ma non il modulo manager.
 - Contenuti DRM non testati (fuori scope).
 
 ### 12.1 Esiti dello spike M0 (2026-12-23, emulatore headless)
@@ -200,7 +200,7 @@ Tutto in `.ignore/m0/`; artefatti e log in `.ignore/m0/out/`. App di test `com.p
    - Comandi provati: `PING`, `SCREENSHOT` con FD, `START_AUDIO`/`STOP_AUDIO`, `STOP_ALL`, eventi `RECENTS_LONG_PRESS`/`SCREEN_OFF`.
 5. **Cleanup:** confermato. STOP audio ferma e rilascia `AudioRecord` (`AUDIO_STOPPED bytes=…`). Schermo spento (`KEYCODE_POWER`): il helper legge `IPowerManager.isInteractive()` (riflessione), invia `EVENT SCREEN_OFF`, ferma l'audio, chiude socket/monitor ed esce (`SERVE_SHUTDOWN SCREEN_OFF`, `AUDIO_RELEASED`, `HELPER_EXIT 0`); l'app nasconde l'overlay. App terminata (`am force-stop`): EOF sul socket, il helper ferma l'audio, rilascia tutto ed esce (`PEER_CLOSED`, `AUDIO_RELEASED bytes=197538`, `HELPER_EXIT 0`); nessun processo `app_process` residuo.
 
-Limiti M0: niente WhatsApp reale né SIM; modulo KernelSU/APatch e `service.sh` da provare su hardware; il contesto SELinux del helper su KernelSU/APatch può differire da `u:r:su:s0`; l'audio VoIP e l'udibilità dello speaker vanno riverificati su hardware reale.
+Limiti M0: niente WhatsApp reale né SIM; modulo Magisk e `service.sh` da provare su hardware; il contesto SELinux del helper su Magisk può differire da `u:r:su:s0`; l'audio VoIP e l'udibilità dello speaker vanno riverificati su hardware reale.
 
 ## 13. Cosa resta al builder
 
@@ -212,6 +212,6 @@ Limiti M0: niente WhatsApp reale né SIM; modulo KernelSU/APatch e `service.sh` 
 
 ## 14. Rischi
 
-- SELinux o KernelSU/APatch possono richiedere passi in più per l'helper UID 1000; se servono modifiche a policy o root più ampio, il lavoro si ferma e si chiede all'Owner.
-- Nessun dispositivo rooted reale disponibile: il modulo KernelSU/APatch resta da verificare su hardware.
+- SELinux o Magisk possono richiedere passi in più per l'helper UID 1000; se servono modifiche a policy o root più ampio, il lavoro si ferma e si chiede all'Owner.
+- Nessun dispositivo rooted reale disponibile: il modulo Magisk resta da verificare su hardware.
 - Questo documento è una bozza finché l'Owner non la approva.

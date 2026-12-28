@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the KernelSU/APatch module zip from module/ + the helper jar.
+# Builds the Magisk module zip from module/ + the helper jar.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

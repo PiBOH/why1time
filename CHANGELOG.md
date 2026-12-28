@@ -3,6 +3,20 @@
 All notable user-facing changes to Why1Time are listed here. Developer and
 engineering notes live in [CHANGELOG.dev.md](CHANGELOG.dev.md).
 
+## [0.1.2] - 2026-12-28
+
+### ✨ Added
+
+- **Magisk support**: Why1Time now works with **Magisk**. The installer checks that Magisk is installed, installs the module with `magisk --install-module`, and the boot service starts the helper with `su 1000 -c ...`.
+- **Manual in 60 languages**: `docs/manual/` holds `Why1Time-Manual.<LANG-REGION>.md` for every language Axolotl Music is translated into (59 tags) plus English (UK), with suffixes like `.IT-it.md`, `.EN-us.md`, `.EN-uk.md`. Each file opens in MultiMDReader and explains, in short numbered steps, how the app works, how the Magisk root process works, every function, advantages, disadvantages, risks and reversibility.
+
+### 🔧 Changed
+
+- **Magisk only**: KernelSU and APatch support is removed. Magisk patches the boot image without changing the system partition and is easy to remove; KernelSU and APatch need more complicated changes to undo.
+- **Installer root check**: the installer checks that Magisk is present and that `su` really grants root. If root is denied, it prints `[ERROR]` with the cause and `[SOLUTION]` with the steps to allow the ADB shell in Magisk (31.1 or newer: Superuser tab, tap + and enable Shell; older Magisk: approve the prompt or set Superuser access to Apps and ADB).
+- Uninstaller removes the staged module too; module, installers, uninstallers and documentation now name Magisk only.
+- **README license and liability**: the License section now states explicitly that the repository is under the Unlicense and that the owner assumes no responsibility of any kind and is not liable for the use of the app or for any legal, privacy or other issue.
+
 ## [0.1.1] - 2026-12-27
 
 ### ✨ Added

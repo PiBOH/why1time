@@ -18,8 +18,9 @@ Three components, one privilege boundary:
 | Module `why1time` + `service.sh` | 0 once at boot | starts the helper as UID 1000 and exits |
 
 - Root never stays alive: `service.sh` runs once at late_start, launches
-  `su 1000 sh -c 'CLASSPATH=... exec app_process /system/bin com.piboh.why1time.helper.Main serve'`
-  and terminates. The helper refuses to run unless `Process.myUid() == 1000`.
+  `su 1000 -c "CLASSPATH=... exec /system/bin/app_process /system/bin com.piboh.why1time.helper.Main serve"`
+  and terminates. That `su <uid> -c <command>` form is accepted by MagiskSU.
+  The helper refuses to run unless `Process.myUid() == 1000`.
 - The app never calls `su` and has no `INTERNET` permission.
 - IPC is an **abstract Unix socket** named `why1time`
   (`LocalServerSocket("why1time")`). The helper validates the peer UID against
@@ -116,20 +117,21 @@ video is recording. Helper events are logged on stdout (redirected to
 | `version.txt` | single source of truth: version name, versionCode, channel |
 | `app/` | Android app (Kotlin 2.2.10, Jetpack Compose, AGP 9.1.1, Gradle 9.3.1 wrapper, minSdk 31, compile/target 34) |
 | `helper/` | Java 11 helper, compiled with `javac` + `d8`, packaged as a dex jar |
-| `module/` | KernelSU/APatch module template (`module.prop.in`, `service.sh`) |
+| `module/` | Magisk module template (`module.prop.in`, `service.sh`) |
 | `install/` | one-click installer and uninstaller (`.cmd` + `.sh`) |
 | `tools/` | `generate_launcher_icons.py`, `build_helper.sh`, `build_module.sh`, `build_dist.sh`, `zip_dir.py` |
 | `.github/workflows/` | `auto-release.yml`, `nightly-apk.yml` |
 | `logo.png`, `app/src/main/res/**` | logo master and generated launcher icons (always regenerate with `tools/generate_launcher_icons.py`) |
 | `README.md`, `README.dev.md` | user guide / developer guide (this file) |
 | `CHANGELOG.md`, `CHANGELOG.dev.md` | user release notes / engineering log |
+| `docs/manual/` | user manual in 60 languages (`Why1Time-Manual.<LANG-REGION>.md`), index and MultiMDReader note in `docs/manual/README.md` |
 | `LICENSE` | Unlicense |
 
 ### `version.txt`
 
 ```
-0.1.1
-2
+0.1.2
+3
 nightly
 ```
 
@@ -244,9 +246,14 @@ service.sh           0755; starts helper as UID 1000, logs to helper.log
 helper/why1time-helper.jar
 ```
 
-`service.sh` uses `su 1000 sh -c ...`, which KernelSU and APatch accept.
-`helper.log` is created and chowned to 1000 before launch. The helper keeps
-running after the app closes and stops sessions on peer disconnect/screen off.
+`service.sh` uses `su 1000 -c ...`, accepted by MagiskSU
+(`su [options] [user [argument...]]`). MagiskSU always allows a root (UID 0)
+caller such as `service.sh`, so the boot launch needs no Superuser grant; for
+`adb shell` (UID 2000), Magisk 31.1 and newer require granting Shell ahead of
+time in Magisk, Superuser tab, +, and older Magisk needs the prompt or
+Superuser access set to Apps and ADB. `helper.log` is created and chowned to
+1000 before launch. The helper keeps running after the app closes and stops
+sessions on peer disconnect/screen off.
 
 Installers (`install/install-why1time.cmd|.sh`) expect `Why1Time.apk` and
 `Why1Time-module-*.zip` next to the script (the release `installer-v*.zip`
@@ -270,17 +277,25 @@ allow`, `dumpsys deviceidle whitelist +com.piboh.why1time`. No
 `TYPE_ACCESSIBILITY_OVERLAY`, the app declares no permissions, and on at least
 one vendor ROM `appops set ... SYSTEM_ALERT_WINDOW allow` is silently ignored
 for an app that did not request it.
-3. Root check (`command -v su`). If root is missing the app and permissions
-stay installed and the script exits 1 with `[ERROR]` and `[SOLUTION]` naming
-KernelSU/APatch and the unlocked-bootloader requirement.
-4. Push the module zip to `/data/local/tmp/`, unpack with `su -c` to
-`/data/adb/modules/why1time` with 0755/0644 permissions, reboot, wait for
-`sys.boot_completed=1`, then verify the accessibility service is still set.
+3. Root check, Magisk only: `adb shell magisk -c` must print `MAGISK`; if
+Magisk is missing the app and permissions stay installed and the script exits
+1 with `[ERROR]` and `[SOLUTION]` naming Magisk, the unlocked bootloader and
+the stock boot image to restore first if another root method is installed.
+Then `su -c 'echo ROOT_OK'`: denied root exits 1 with `[ERROR]` +
+`[SOLUTION]` for the ADB shell grant in Magisk (31.1+: Superuser tab, +;
+older: prompt or Apps and ADB).
+4. Push the module zip to `/data/local/tmp/`, then the `su -c` script removes
+`/data/adb/modules/why1time` and `/data/adb/modules_update/why1time` and runs
+`magisk --install-module /data/local/tmp/why1time-module.zip`. Magisk stages
+the module in `/data/adb/modules_update/why1time` and merges it on reboot;
+verification accepts the module in either directory. Then reboot, wait for
+`sys.boot_completed=1`, and verify the accessibility service is still set.
 
-Uninstallers remove `/data/adb/modules/why1time`, reset the accessibility
-service (`settings delete secure enabled_accessibility_services`), uninstall
-the app and reboot. Removing the module in the root manager also requires a
-reboot to stop the running helper.
+Uninstallers remove `/data/adb/modules/why1time` and
+`/data/adb/modules_update/why1time`, reset the accessibility service
+(`settings delete secure enabled_accessibility_services`), uninstall the app
+and reboot. Removing the module in the root manager also requires a reboot
+to stop the running helper.
 
 ---
 
@@ -343,6 +358,10 @@ reboot to stop the running helper.
   `## [<version>]` section as the release body.
 - `CHANGELOG.dev.md` — engineering log: root causes, implementation details,
   CI/signing changes, test results, open hardware checks.
+- `docs/manual/` — plain-language user manual: the same 10 sections in every
+  language, file names `Why1Time-Manual.<LANG-REGION>.md` (59 Axolotl Music
+  `values-*` tags plus `EN-uk`), plain GFM for MultiMDReader; update all 60
+  files when a user-facing fact changes.
 - Update both changelogs and `version.txt` in the same commit as a release.
   An `AGENTS.md`-only change does not go in the changelogs.
 
@@ -371,11 +390,12 @@ succeeded and published the `apk-nightly` branch (`Why1Time-nightly.apk`,
 and `SHA256SUMS` (debug fallback because signing secrets are not set yet). The
 `v`-prefixed push trigger to `main` was verified with a follow-up commit.
 
-Still open on a rooted physical device (KernelSU/APatch):
+Still open on a rooted physical device (Magisk):
 
-- `su 1000 sh -c ...` in `service.sh` and the helper's SELinux context
-  (`u:r:su:s0` on the emulator; KernelSU/APatch may differ and could require a
-  policy rule, in which case work stops and the owner is asked).
+- `su 1000 -c ...` in `service.sh` and the helper's SELinux context
+  (`u:r:su:s0` on the emulator; Magisk runs module scripts in
+  `u:r:magisk:s0` and could require a policy rule, in which case work stops
+  and the owner is asked).
 - Speaker still audible during call/VoIP capture on real hardware.
 - Real WhatsApp view-once photo/video/voice capture and cellular calls (require
   SIM and a logged-in WhatsApp session).
@@ -414,3 +434,26 @@ Verified locally and on devices (2026-12-27):
   `Why1Time-installer-v0.1.1.zip`, `changelog.md` and `SHA256SUMS`; all
   checksums verify and the installer zip carries the updated scripts.
   `Nightly APK` push run `52152573366` succeeded on the same commit.
+
+Verified locally (2026-12-28, Magisk only; no rooted device connected):
+
+- `version.txt` → `0.1.2` / versionCode `3`; `dist/Why1Time-module-v0.1.2.zip`
+  (25,373 bytes) contains `module.prop` (v0.1.2, versionCode 3), `service.sh`
+  (0755, `su 1000 -c ...`) and `helper/why1time-helper.jar` (0644);
+  `sh -n module/service.sh` and `bash -n install/*.sh` pass; both `.cmd` files
+  stay CRLF (320 / 174 lines); active files contain no references to other
+  root managers (historical changelog entries excluded).
+- Fake `su` capture from `service.sh` received `1000`, `-c` and the helper
+  command; the embedded command passes `sh -n`.
+- Fake-adb run of `install-why1time.sh`: success path exits 0; denied-root
+  path exits 1 with `[ERROR] Root access was denied: Magisk is installed, but
+  su did not run as root.` and `[SOLUTION] Allow root for the ADB shell in
+  Magisk`; missing-Magisk path exits 1 with `[ERROR] Magisk was not found on
+  the phone.` and `[SOLUTION] Why1Time needs Magisk on a phone with an
+  UNLOCKED bootloader`, stopping before step 4; the install script uses
+  `--install-module` and has no `unzip` fallback; the two embedded remote
+  `su -c` scripts pass `sh -n`.
+- `./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon` succeeds.
+- Not verified on hardware: Magisk executing `service.sh`,
+  `magisk --install-module`, the Shell grant, the helper SELinux context, and
+  the `.cmd` installer against a rooted phone.

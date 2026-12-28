@@ -36,11 +36,11 @@
 
 **Why1Time** captures the screen and the sound Android normally blocks. Windows marked `FLAG_SECURE` — like WhatsApp view-once photos and videos — come out black in every normal screenshot or screen recorder. Calls and VoIP audio are blocked the same way. Why1Time captures both.
 
-The app has a glass interface in **Kotlin** and **Jetpack Compose**. It runs on **Android 12+** (built for Android 14) on a device rooted with **KernelSU** or **APatch**. Magisk is not supported and not needed. The app itself has no root: a small helper, started at boot, runs as the system user (UID 1000) and exposes one closed capture socket to the app.
+The app has a glass interface in **Kotlin** and **Jetpack Compose**. It runs on **Android 12+** (built for Android 14) on a device rooted with **Magisk** only. The app itself has no root: a small helper, started at boot, runs as the system user (UID 1000) and exposes one closed capture socket to the app.
 
-> **Root required.** Why1Time needs an unlocked bootloader and KernelSU or APatch. Your daily phone with a locked bootloader cannot run the helper.
+> **Root required.** Why1Time needs **Magisk** and an unlocked bootloader. Magisk patches the boot image without changing the system partition and is easy to remove again. Your daily phone with a locked bootloader cannot run the helper.
 >
-> **Early build.** The capture engine was verified on an Android 14 emulator. Real-device checks for the KernelSU/APatch module, WhatsApp and phone calls are still open.
+> **Early build.** The capture engine was verified on an Android 14 emulator. Real-device checks for the Magisk module, WhatsApp and phone calls are still open.
 
 ---
 
@@ -94,7 +94,7 @@ The app has a glass interface in **Kotlin** and **Jetpack Compose**. It runs on 
 ### Requirements
 
 - **Android 12 (API 31) or newer**, built and tested against **Android 14**.
-- A **rooted** device with **KernelSU** or **APatch** and an unlocked bootloader. Magisk is not supported.
+- A **rooted** device with **Magisk** and an unlocked bootloader. Magisk is the only supported root manager.
 - A PC with **adb** for the one-click installer.
 
 ### One-click install
@@ -105,14 +105,14 @@ The app has a glass interface in **Kotlin** and **Jetpack Compose**. It runs on 
 4. Run the installer for your system:
    - Windows: double-click `install-why1time.cmd`
    - Linux / macOS: `./install-why1time.sh`
-5. Approve the root request in KernelSU or APatch when the phone asks.
+5. Allow root for the ADB shell: on Magisk 31.1 or newer open **Magisk → Superuser → +** and enable **Shell** before running the script; on older Magisk approve the root prompt.
 6. The script installs the app, grants the permissions it needs (accessibility service, background activity, restricted settings), installs the root module and reboots the phone. If something fails, it prints `[ERROR]` with the cause and `[SOLUTION]` with the steps to fix it, and the Windows window stays open.
 7. After reboot, unlock the phone and open **Why1Time**. Make sure **Accessibility → Why1Time overlay** is on (it should already be enabled by the installer).
 
 ### Manual install
 
 1. Install `Why1Time.apk` (signed release; `Why1Time-debug.apk` is in the same release if you need the debug build).
-2. Install `Why1Time-module-v*.zip` in the KernelSU or APatch app.
+2. Install `Why1Time-module-v*.zip` in the Magisk app.
 3. Enable **Why1Time overlay** in Android accessibility settings and reboot.
 
 The `Why1Time-module-*.zip` file is required: the app alone cannot capture protected content.
@@ -139,9 +139,16 @@ The `Why1Time-module-*.zip` file is required: the app alone cannot capture prote
 
 - **DRM-protected content** (Netflix, streaming apps with protected output) is out of scope and stays black.
 - **Speaker during capture**: keeping the speaker audible while recording calls/VoIP has not been verified on real hardware yet.
-- **Real-device checks pending**: KernelSU/APatch module boot, WhatsApp view-once media, phone calls and VoIP audio were reproduced on the Android 14 emulator with a local test app, not on a physical rooted phone yet. The installer was checked on a stock phone: it installs the app and its permissions, then stops with a clear error and solution because that phone has no root.
+- **Real-device checks pending**: Magisk module boot, WhatsApp view-once media, phone calls and VoIP audio were reproduced on the Android 14 emulator with a local test app, not on a physical rooted phone yet. The installer was checked on a stock phone: it installs the app and its permissions, then stops with a clear error and solution because that phone has no root.
 - **Static screens** produce a single video frame until something on the screen changes; this is how Android mirrors displays.
+- **Rotation during capture** is not handled: the virtual display keeps the size detected when the helper starts.
 - The helper watches the bottom-right navigation zone for the Recents button. On gesture navigation use the bubble or the Quick Settings tile.
+
+---
+
+## 📖 Manual
+
+A plain-language manual in **60 languages** lives in [`docs/manual/`](docs/manual/README.md). Each `Why1Time-Manual.<LANG-REGION>.md` file opens in [MultiMDReader](https://piboh.github.io/multimdreader/) and explains how the app works, how the Magisk root process works, every function, advantages, limits, risks and how to undo everything.
 
 ---
 
@@ -154,6 +161,8 @@ Architecture, build commands, helper protocol, module layout, workflows and sign
 ## 📄 License
 
 Released into the public domain under the [Unlicense](LICENSE).
+
+**No responsibility, no liability.** The repository owner assumes no responsibility of any kind and is not liable for the use made of the app. The owner is not liable for any legal, privacy or other issue arising from it. The app is provided "as is", without warranty of any kind; anyone who installs or uses it does so at their own risk.
 
 ---
 

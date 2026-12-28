@@ -75,12 +75,12 @@ if errorlevel 1 (
 ) else (
   set "HAS_ROOT=1"
   echo         Approve the root request on the phone if asked.
-  call "%ADB%" shell "su -c 'rm -rf /data/adb/modules/why1time'" >"%LOGFILE%" 2>&1
+  call "%ADB%" shell "su -c 'rm -rf /data/adb/modules/why1time /data/adb/modules_update/why1time'" >"%LOGFILE%" 2>&1
   if errorlevel 1 (
     echo   adb output:
     type "%LOGFILE%"
     set "ERR_MSG=The root module could not be removed from the phone."
-    set "SOL_MSG=Open KernelSU or APatch on the phone and approve the root request for Shell, or remove the Why1Time module in the KernelSU or APatch app, then run this uninstaller again."
+    set "SOL_MSG=Open Magisk on the phone and allow root for the ADB shell: Magisk 31.1 or newer: Superuser tab, tap + and enable Shell; older Magisk: approve the prompt or set Superuser access to Apps and ADB. Or remove the Why1Time module in the Magisk app, then run this uninstaller again."
     goto :fail
   )
   echo   OK  Module removed

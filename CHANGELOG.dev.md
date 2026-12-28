@@ -7,6 +7,86 @@ not used as the GitHub release body.
 
 ---
 
+## 0.1.2 — 2026-12-28
+
+### Added
+
+- **User manual in 60 languages (`docs/manual/`)**: `Why1Time-Manual.<LANG-REGION>.md` for the 59 Axolotl Music `values-*` tags (read from `PiBOH/axolotl-music` branch `axolotl-music-de`, `shared/src/commonMain/composeResources/values-*`) plus `EN-uk`, indexed by `docs/manual/README.md`. Every file has the same 10 `##` sections (quick start, how the app works, how the root process works, functions with 4 `###`: capture, audio sources, opening the panel, panel and app; advantages; disadvantages and limits; risks; reversibility; if something fails; next step), 4 `###` headings and 5 tables; Italian and English written first, the rest translated from that structure. Plain GFM (headings, tables, numbered lists, code spans), no HTML/JS, so MultiMDReader opens it as is; the web demo has no URL parameter for a remote `.md`, the desktop app opens `.md` on double click by file association.
+- **README license and liability**: the License section now states explicitly that the repo is Unlicense and the owner assumes no responsibility of any kind and is not liable for the use of the app or for legal, privacy or other issues. `README.dev.md` version snippet fixed from 0.1.1/2 to 0.1.2/3, `docs/manual/` added to the repo layout and docs policy; README Known limits gained the rotation limit that the manual already stated.
+
+### Changed
+
+- **Magisk only (`module/service.sh`, `install/*`)**: the Owner narrowed the
+  project to Magisk and removed KernelSU/APatch from module, installers,
+  uninstallers, docs and build comments (undoing KernelSU/APatch changes is
+  too complicated; Magisk is systemless and easy to revert). `service.sh`
+  starts the helper with `su 1000 -c "CLASSPATH='$JAR' exec
+  /system/bin/app_process /system/bin com.piboh.why1time.helper.Main serve >>
+  '$LOG' 2>&1" &`. MagiskSU (`native/src/core/su/su.cpp`) accepts a
+  positional user (name or UID) and passes `-c CMD` to the shell; the old
+  `su 1000 sh -c ...` fails on Magisk because the shell treats `sh` as a
+  script file. MagiskSU always allows UID 0 callers, so `service.sh` needs no
+  Superuser grant; `adb shell` (UID 2000) needs Shell granted in Magisk 31.1+
+  (Superuser tab, +), while older Magisk uses the prompt or Superuser access
+  "Apps and ADB". `/system/bin/app_process` is a full path so the module
+  shell PATH does not matter.
+- **Installer root check (`install-why1time.cmd|.sh`)**: step 3 first runs
+  `magisk -c` (works from a normal adb shell) and requires output containing
+  `MAGISK` (`<ver>:MAGISK:R (<code>)`). Missing Magisk keeps the app and
+  permissions installed and exits 1 with `[ERROR]` + `[SOLUTION]` naming
+  Magisk, the unlocked bootloader and restoring the stock boot image if
+  another root method is installed. Then `su -c 'echo ROOT_OK'`; denied root
+  exits 1 with `[ERROR] Root access was denied: Magisk is installed, but su
+  did not run as root.` and `[SOLUTION]` for the ADB shell grant in Magisk.
+- **Module install**: the rooted install script uses
+  `M=$(command -v magisk 2>/dev/null); [ x$M = x ] && M=/data/adb/magisk/magisk;
+  rm -rf /data/adb/modules/why1time /data/adb/modules_update/why1time &&
+  $M --install-module /data/local/tmp/why1time-module.zip`. The direct-unzip
+  fallback and root-manager detection branch are deleted: Magisk's
+  `install_module` (`scripts/util_functions.sh`) stages the module in
+  `/data/adb/modules_update/why1time`, sets `system_file` context and
+  permissions, writes `/data/adb/modules/why1time/update` and merges on
+  reboot. Verification accepts `modules/` or `modules_update/`; uninstallers
+  remove both directories. `.sh` escapes remote `$` (`\$M`, `\$F`,
+  `\$(...)`) inside the double-quoted `adb shell` argument; `.cmd` needs no
+  `$` escape and stays CRLF.
+- **Docs and version**: README, README.dev, design doc and installer text
+  name Magisk only (historical changelog entries keep the old history);
+  `version.txt` → `0.1.2` / versionCode `3` / `nightly`.
+
+### Test evidence
+
+- Local (2026-12-28): `sh -n module/service.sh` and `bash -n install/*.sh`
+  pass; `.cmd` files stay CRLF (320 / 174 lines); active files (scripts,
+  module, tools, README, README.dev) contain no KernelSU/APatch mention;
+  `bash tools/build_module.sh` builds `dist/Why1Time-module-v0.1.2.zip`
+  (25,373 bytes) with `module.prop` (v0.1.2, versionCode 3), `service.sh`
+  (0755, `su 1000 -c ...`) and `helper/why1time-helper.jar` (0644); fake
+  `su` captured args `1000`, `-c` and the helper command from `service.sh`,
+  and the embedded command passes `sh -n`; fake-adb runs of
+  `install-why1time.sh`: success exit 0 (`Magisk  : 31.1:MAGISK:R (31100)`,
+  root allowed, module installed; install script uses `--install-module`
+  and has no `unzip`), denied root exit 1 with the Magisk Shell solution,
+  missing Magisk exit 1 with the Magisk boot-image solution and stops before
+  step 4; embedded remote `su -c` scripts pass `sh -n`;
+  `./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon`
+  succeeded on the same version code.
+- Manual (2026-12-28): a Python check over `docs/manual` passed: 60
+  `Why1Time-Manual.<LANG-REGION>.md` files match the expected suffix list (59
+  Axolotl Music tags plus `EN-uk`); each has 10 `##` sections, 4 `###`
+  headings and 5 tables; every file contains
+  `Why1Time_YYYYMMDD_HHmmss.png|mp4|m4a`, `Pictures/Why1Time`,
+  `Movies/Why1Time`, `Music/Why1Time`, `/data/adb/modules/why1time/helper.log`,
+  `su 1000 -c`, both installer and uninstaller script names, `FLAG_SECURE`,
+  `Magisk`, `Unlicense` and `modules_update`; all 60 links in
+  `docs/manual/README.md` resolve; README.md contains the no-liability sentences
+  and the manual link; README.dev.md version snippet is 0.1.2/3; both `.cmd`
+  files stay CRLF.
+- Open: no rooted Magisk device or emulator module manager was available.
+  Real `service.sh` under MagiskSU, `magisk --install-module`, Shell grant,
+  helper SELinux context and the `.cmd` installer on a rooted phone remain
+  unverified.
+
 ## 0.1.1 — 2026-12-27
 
 ### Changed

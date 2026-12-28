@@ -14,5 +14,5 @@ fi
 chown 1000:1000 "$LOG" 2>/dev/null
 chmod 0640 "$LOG" 2>/dev/null
 
-# KernelSU and APatch su accept the target UID as the first positional argument.
-su 1000 sh -c "CLASSPATH='$JAR' exec app_process /system/bin com.piboh.why1time.helper.Main serve >> '$LOG' 2>&1" &
+# MagiskSU accepts: su <uid> -c <command>.
+su 1000 -c "CLASSPATH='$JAR' exec /system/bin/app_process /system/bin com.piboh.why1time.helper.Main serve >> '$LOG' 2>&1" &

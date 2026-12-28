@@ -88,10 +88,10 @@ if ! "$ADB" shell "command -v su >/dev/null 2>&1"; then
 else
   HAS_ROOT=1
   printf '        Approve the root request on the phone if asked.\n'
-  MOD_OUT="$("$ADB" shell "su -c 'rm -rf /data/adb/modules/why1time'" 2>&1)"; RC=$?
+  MOD_OUT="$("$ADB" shell "su -c 'rm -rf /data/adb/modules/why1time /data/adb/modules_update/why1time'" 2>&1)"; RC=$?
   if [ "$RC" -ne 0 ]; then
     printf '\n  adb output:\n%s\n\n' "$MOD_OUT"
-    die "The root module could not be removed from the phone." "Open KernelSU or APatch on the phone and approve the root request for Shell, or remove the Why1Time module in the KernelSU or APatch app, then run this uninstaller again."
+    die "The root module could not be removed from the phone." "Open Magisk on the phone and allow root for the ADB shell: Magisk 31.1 or newer: Superuser tab, tap + and enable Shell; older Magisk: approve the prompt or set Superuser access to Apps and ADB. Or remove the Why1Time module in the Magisk app, then run this uninstaller again."
   fi
   ok "Module removed"
 fi
