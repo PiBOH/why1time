@@ -1,0 +1,24 @@
+{
+  "version": "0.1.2",
+  "versionCode": 3,
+  "channel": "nightly",
+  "commit": "85f8a35a1dd3a07fa49b8982e2fbe70ebe63ae06",
+  "builtAt": "2027-01-02T05:47:50Z",
+  "assets": [
+    {
+      "name": "Why1Time-module-nightly.zip",
+      "size": 25352,
+      "sha256": "915b8ba97f8bd4a69481d59e1f93133e2d1d2d57feb6ab3d60755c49cbfd21a8"
+    },
+    {
+      "name": "Why1Time-nightly.apk",
+      "size": 17742286,
+      "sha256": "6c58d438809ae8cbd3e298d816542a4c998a4a66bb62235489dedae925df0a7e"
+    },
+    {
+      "name": "Why1Time_v0.1.2-nightly.apk",
+      "size": 17742286,
+      "sha256": "6c58d438809ae8cbd3e298d816542a4c998a4a66bb62235489dedae925df0a7e"
+    }
+  ]
+}
